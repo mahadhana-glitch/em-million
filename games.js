@@ -122,4 +122,13 @@ export const games = [
     highScore: true,
     scorePad: 6,
   },
+  {
+    id: 'mole-bonk',
+    title: 'Mole Bonk',
+    category: 'Casual',
+    description: 'Thirty seconds, nine holes. Bonk the moles, never the bombs.',
+    color: '#e0a96d',
+    highScore: true,
+    scorePad: 4,
+  },
 ];

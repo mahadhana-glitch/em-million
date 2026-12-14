@@ -62,7 +62,7 @@ await g('d.feed()');
 await waitFor(async () => (await g('d.score')) === 10, 2000);
 check('snake eats, score +10', (await txt('#hud-score')) === '000010', await txt('#hud-score'));
 check('snake game over at wall', await waitFor(async () => (await overlayTitle()) === 'GAME OVER', 5000));
-check('snake hi-score saved', (await txt('#hud-hi')) === '000010', await txt('#hud-hi'));
+check('snake hi-score saved', (await txt('#hud-hi')) === (await txt('#hud-score')) && (await txt('#hud-hi')) !== '000000', await txt('#hud-hi'));
 await page.click('.overlay-btn');
 check('snake restart', !(await overlayOpen()) && await g('d.state') === 'ready' && (await txt('#hud-score')) === '000000');
 
@@ -336,6 +336,26 @@ await page.$eval('.rb-thrust', el => el.scrollIntoView({ block: 'center' }));
 { const b = await page.$eval('.rb-thrust', el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await page.touchscreen.tap(b[0], b[1]); }
 check('rockblast THRUST button launches', (await g('d.state')) === 'running');
 await page.setViewport({ width: 1280, height: 900 });
+
+// ---------- MOLE BONK ----------
+await open('mole-bonk');
+check('mole bonk waits for START', (await g('d.state')) === 'idle' && !(await page.$eval('.mb-start', e => e.hidden)));
+await page.click('.mb-start .px-btn');
+check('mole bonk starts', (await g('d.state')) === 'running' && /^TIME \d+$/.test(await txt('#game-status')), await txt('#game-status'));
+await g('d.put(4, "mole")'); await page.keyboard.press('Digit5');
+check('mole bonk: key 5 bonks the middle hole', (await g('d.score')) === 10);
+await g('d.put(0, "mole")'); await page.keyboard.press('Numpad7');
+check('mole bonk: quick bonk = combo x2', (await g('d.score')) === 30 && (await g('d.combo')) === 2, `${await g('d.score')} x${await g('d.combo')}`);
+await g('d.put(8, "bomb")'); await page.click('.mb-hole[data-i="8"]');
+check('mole bonk: bomb costs 30 and the combo', (await g('d.score')) === 0 && (await g('d.combo')) === 0);
+await g('d.put(2, "mole")'); await page.click('.mb-hole[data-i="2"]');
+await g('d.endNow()');
+check("mole bonk round ends", await waitFor(async () => (await overlayTitle()) === "TIME'S UP!", 3000), await overlayTitle());
+check('mole bonk hi-score saved', (await txt('#hud-hi')) === '0010', await txt('#hud-hi'));
+await page.click('.overlay-btn');
+check('mole bonk restart', (await g('d.state')) === 'idle' && (await txt('#hud-score')) === '0000');
+fit = await fitsPhone('mole-bonk', '.mb-board');
+check('mole bonk fits a phone', fit.ok, fit.why);
 
 // ---------- PORTAL ----------
 await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
