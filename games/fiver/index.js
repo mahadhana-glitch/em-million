@@ -47,7 +47,7 @@ export default {
       <div class="fv-keys" aria-label="Keyboard">
         ${KEY_ROWS.map((row) => `<div class="fv-krow">${[...row].map((k) => {
           if (k === '>') return '<button type="button" class="fv-key wide" data-k="enter">ENTER</button>';
-          if (k === '<') return '<button type="button" class="fv-key wide" data-k="back" aria-label="Delete">DEL</button>';
+          if (k === '<') return '<button type="button" class="fv-key wide" data-k="back" aria-label="DEL (delete letter)">DEL</button>';
           return `<button type="button" class="fv-key" data-k="${k}">${k}</button>`;
         }).join('')}</div>`).join('')}
       </div>`;

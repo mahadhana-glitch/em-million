@@ -18,6 +18,14 @@ npm run build      # writes a static site to dist/
 npm run preview    # serves dist/ locally to check the build
 ```
 
+**Before launch, build with your real address** so link previews (Open Graph / Twitter cards) get an absolute image URL and the 404 page links home correctly:
+
+```bash
+SITE_URL=https://your-domain.example npm run build
+```
+
+Without `SITE_URL` the share tags use relative paths. That's fine for local testing, but some sites then show no preview image.
+
 Upload `dist/` to any static host: GitHub Pages, Netlify, Cloudflare Pages, S3, and so on. All paths are relative (`base: './'` in `vite.config.js`) and routing uses the URL hash (`#/play/snake`), so it also works from a sub-folder and needs no server rewrites.
 
 ## Project layout
@@ -121,6 +129,18 @@ The flower behind the hero is drawn on canvas from repeating text (`src/text-flo
 - The canvas is decorative (`aria-hidden="true"`). The logo, tagline, featured game and PLAY button are real HTML on top of it (`z-index: 1`, with a dark fade behind the text side).
 - The bloom plays on the first homepage visit. Returning from a game shows it already open.
 - It is capped at 30 fps, pauses when the tab is hidden or the hero is scrolled away, uses bigger cells and fewer petals on phones, and shows one still, fully bloomed frame when reduced motion is on.
+
+## Launch assets (in `public/`, copied to the build as-is)
+
+| File | What |
+|---|---|
+| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | the pink and cyan dots as pixel art (180px opaque icon for iOS) |
+| `share.png` | 1200×630 social card: the logo and the bloomed text-flower |
+| `404.html` | retro "GAME OVER" page. GitHub Pages and Netlify serve it for unknown paths. It's self-contained on purpose. |
+| `fonts/` | self-hosted Press Start 2P and VT323 (SIL OFL, see `fonts/LICENSE.txt`), preloaded so text doesn't jump when they load |
+| `robots.txt` | allows everything |
+
+Unknown in-app routes (e.g. `#/play/nope`) show the same GAME OVER screen inside the app. The tab title and meta description change per page (`Snake · em.million.`). Link-preview bots don't run JavaScript, so shared links always show the site-wide card.
 
 ## Notes
 

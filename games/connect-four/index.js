@@ -110,8 +110,8 @@ export default {
         <div class="c4-cols" role="group" aria-label="Drop a disc">
           ${Array.from({ length: COLS }, (_, c) => `<button type="button" class="c4-colbtn" data-col="${c}" aria-label="Drop in column ${c + 1}"><i></i></button>`).join('')}
         </div>
-        <div class="c4-board" role="grid" aria-label="Connect Four board">
-          ${Array.from({ length: ROWS * COLS }, (_, i) => `<div class="c4-cell" data-col="${i % COLS}" role="gridcell"></div>`).join('')}
+        <div class="c4-board" role="group" aria-label="Connect Four board">
+          ${Array.from({ length: ROWS * COLS }, (_, i) => `<div class="c4-cell" data-col="${i % COLS}" role="img"></div>`).join('')}
         </div>
       </div>`;
     const cellEls = [...stage.querySelectorAll('.c4-cell')];

@@ -30,9 +30,10 @@ export default {
       </div>
       <div class="ch-layout">
         <div class="ch-board-wrap">
-          <div class="ch-board" role="grid" aria-label="Chess board">
+          <div class="ch-board" role="group" aria-label="Chess board">
             ${Array.from({ length: 64 }, (_, i) => `<button type="button" class="ch-sq" data-i="${i}"></button>`).join('')}
           </div>
+          <div class="ch-coords" aria-hidden="true"></div>
           <div class="ch-promo" hidden role="dialog" aria-label="Choose a piece for promotion"></div>
         </div>
         <ol class="ch-moves" aria-label="Moves"></ol>
@@ -64,8 +65,16 @@ export default {
 
     function showRecord() { api.setScore(`W${record.w} L${record.l} D${record.d}`); }
 
+    function drawCoords() {
+      stage.querySelector('.ch-coords').innerHTML = Array.from({ length: 64 }, (_, i) => {
+        const sq = squareAt(i);
+        return `<span>${i % 8 === 0 ? `<b class="ch-cr">${sq[1]}</b>` : ''}${i >= 56 ? `<b class="ch-cf">${sq[0]}</b>` : ''}</span>`;
+      }).join('');
+    }
+
     function reset() {
       reqId++;
+      drawCoords();
       thinking = false;
       chess = new Chess();
       selected = null;
@@ -94,9 +103,7 @@ export default {
         if (targets.includes(sq)) cls += p ? ' target cap' : ' target';
         if (sq === checkSq) cls += ' check';
         el.className = cls;
-        const coordFile = i >= 56 ? `<span class="ch-cf">${sq[0]}</span>` : '';
-        const coordRank = i % 8 === 0 ? `<span class="ch-cr">${sq[1]}</span>` : '';
-        el.innerHTML = (p ? pieceSVG(p.type, p.color) : '') + coordFile + coordRank;
+        el.innerHTML = p ? pieceSVG(p.type, p.color) : '';
         el.setAttribute('aria-label', `${sq}${p ? `, ${p.color === 'w' ? 'white' : 'black'} ${({ p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' })[p.type]}` : ''}${targets.includes(sq) ? ', can move here' : ''}`);
       });
       const hist = chess.history();

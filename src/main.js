@@ -2,24 +2,47 @@ import './styles.css';
 import { renderPortal } from './portal.js';
 import { renderGamePage } from './gamepage.js';
 import { getGame } from './registry.js';
+import { renderNotFound } from './notfound.js';
 import { isMuted, setMuted, onMuteChange, play } from './sound.js';
 
 const app = document.getElementById('app');
 let cleanup = null;
+
+const SITE_TITLE = 'em.million. · tiny retro browser games';
+const SITE_DESC = document.querySelector('meta[name="description"]')?.content || '';
+
+function setMeta(title, description) {
+  document.title = title;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+}
+
+/** Routes: '' or '#/' = portal, '#/play/<id>' = game, any other '#/...' = 404.
+ *  Plain anchors like '#app' (the skip link) are not routes. */
+function isRoute(hash) {
+  return !hash || hash === '#' || hash.startsWith('#/');
+}
 
 function route() {
   if (cleanup) {
     try { cleanup(); } catch (e) { console.error(e); }
     cleanup = null;
   }
-  const m = location.hash.match(/^#\/play\/([\w-]+)/);
+  const hash = isRoute(location.hash) ? location.hash : '';
+  const m = hash.match(/^#\/play\/([\w-]+)\/?$/);
   const game = m ? getGame(m[1]) : null;
-  if (m && !game) {
-    history.replaceState(null, '', '#/');
-  }
+  const isPortal = !hash || hash === '#' || hash === '#/';
   window.scrollTo(0, 0);
-  document.body.classList.toggle('is-portal', !game);
-  cleanup = game ? renderGamePage(app, game) : renderPortal(app);
+  document.body.classList.toggle('is-portal', isPortal);
+  if (game) {
+    setMeta(`${game.title} · em.million.`, `${game.description} Play ${game.title} free in your browser on em.million.`);
+    cleanup = renderGamePage(app, game);
+  } else if (isPortal) {
+    setMeta(SITE_TITLE, SITE_DESC);
+    cleanup = renderPortal(app);
+  } else {
+    setMeta('Page not found · em.million.', 'That page does not exist. Head back to the em.million. portal for games.');
+    cleanup = renderNotFound(app);
+  }
 }
 
 // Sound toggle (remembered in storage)
@@ -35,5 +58,5 @@ soundBtn.addEventListener('click', () => {
 onMuteChange(syncSound);
 syncSound(isMuted());
 
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => { if (isRoute(location.hash)) route(); });
 route();

@@ -13,7 +13,7 @@ export function renderGamePage(app, game) {
   const extraCleanups = [];
 
   app.innerHTML = `
-  <div class="game-page" style="--c:${game.color}">
+  <div class="game-page is-loading" style="--c:${game.color}">
     <div class="game-top">
       <a class="px-btn back-btn" href="#/">&#9664; PORTAL</a>
       <button type="button" class="px-btn fav-toggle" aria-pressed="${isFavorite(game.id)}">${isFavorite(game.id) ? '&#9733; PINNED' : '&#9734; PIN'}</button>
@@ -125,11 +125,15 @@ export function renderGamePage(app, game) {
       $('#howto-body').innerHTML = `<ul>${(def.howTo || []).map((l) => `<li>${escapeHTML(l)}</li>`).join('')}</ul>`;
       stage.innerHTML = '';
       instance = def.mount(stage, api) || {};
+      $('.game-page').classList.remove('is-loading');
       if (import.meta.env.DEV) window.__emGame = instance;
     })
     .catch((err) => {
       console.error(err);
-      if (!cancelled) stage.innerHTML = `<p class="loading">COULD NOT LOAD THIS GAME. <a href="#/">BACK TO PORTAL</a></p>`;
+      if (!cancelled) {
+        stage.innerHTML = `<p class="loading">COULD NOT LOAD THIS GAME. <a href="#/">BACK TO PORTAL</a></p>`;
+        $('.game-page').classList.remove('is-loading');
+      }
     });
 
   return () => {

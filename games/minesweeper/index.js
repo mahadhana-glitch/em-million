@@ -24,7 +24,7 @@ export default {
         <button type="button" class="px-btn" id="ms-flagmode" aria-pressed="false">&#9873; FLAG MODE: OFF</button>
       </div>
       <div class="ms-info"><span id="ms-mines"></span><span id="ms-time"></span></div>
-      <div class="ms-scroll"><div class="ms-board" role="grid" aria-label="Minefield"></div></div>`;
+      <div class="ms-scroll"><div class="ms-board" role="group" aria-label="Minefield"></div></div>`;
     const boardEl = stage.querySelector('.ms-board');
     const minesEl = stage.querySelector('#ms-mines');
     const timeEl = stage.querySelector('#ms-time');
@@ -63,7 +63,7 @@ export default {
       api.setScore(0);
       api.setStatus('');
       boardEl.style.setProperty('--cols', cols);
-      boardEl.innerHTML = cells.map((_, i) => `<button type="button" class="ms-cell" data-i="${i}" role="gridcell" aria-label="Hidden"></button>`).join('');
+      boardEl.innerHTML = cells.map((_, i) => `<button type="button" class="ms-cell" data-i="${i}" aria-label="Hidden"></button>`).join('');
       boardEl.classList.remove('lost', 'won');
       update();
     }

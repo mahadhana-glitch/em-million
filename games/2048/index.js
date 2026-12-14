@@ -11,7 +11,7 @@ export default {
     'Reach the 2048 tile to win, then keep going if you like. The game ends when no move is left.',
   ],
   mount(stage, api) {
-    stage.innerHTML = `<div class="t48-board" role="grid" aria-label="2048 board" tabindex="0"></div>`;
+    stage.innerHTML = `<div class="t48-board" role="group" aria-label="2048 board" tabindex="0"></div>`;
     const board = stage.querySelector('.t48-board');
     let grid, score, won, over, keepGoing, fresh, merged;
 
@@ -134,7 +134,7 @@ export default {
       board.innerHTML = grid.map((row, r) => row.map((v, c) => {
         const key = `${r},${c}`;
         const cls = v ? `t48-tile v${v > 2048 ? 'big' : v}${fresh.has(key) ? ' new' : ''}${merged.has(key) ? ' merged' : ''}` : 't48-tile';
-        return `<div class="${cls}" role="gridcell" aria-label="${v || 'empty'}">${v || ''}</div>`;
+        return `<div class="${cls}" role="img" aria-label="${v || 'empty'}">${v || ''}</div>`;
       }).join('')).join('');
     }
 

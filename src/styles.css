@@ -1,4 +1,15 @@
 /* em.million. — retro arcade at night */
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('/fonts/press-start-2p-latin.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'VT323';
+  src: url('/fonts/vt323-latin.woff2') format('woff2');
+  font-display: swap;
+}
+
 :root {
   --bg: #07060f;
   --bg-2: #0f0c1f;
@@ -364,6 +375,11 @@ body.is-portal main { padding-top: 0; }
 .howto ul { margin: 10px 0 6px; padding-left: 22px; }
 .howto li { margin-bottom: 6px; }
 
+/* While a game's code loads, hold the page at full height (and keep the
+   how-to out of the layout) so nothing visible jumps when the game appears. */
+.game-page.is-loading { min-height: 100vh; }
+.game-page.is-loading .howto { display: none; }
+
 /* shared bits for games */
 .game-canvas {
   display: block;
@@ -421,3 +437,17 @@ body.is-portal main { padding-top: 0; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- 404 ---------- */
+.not-found { --c: var(--pink); text-align: center; padding: 70px 0 40px; }
+.nf-code {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: clamp(64px, 16vw, 150px);
+  line-height: 1;
+  color: #fff;
+  text-shadow: 6px 6px 0 var(--pink), -6px -6px 0 var(--cyan), 0 0 30px rgba(255, 79, 216, 0.5);
+}
+.nf-title { margin: 34px 0 16px; font-family: var(--font-pixel); font-size: clamp(18px, 4vw, 28px); color: var(--pink); text-shadow: 0 0 10px var(--pink); }
+.nf-text { margin: 0 auto 30px; max-width: 32ch; font-size: 26px; color: var(--text); }
+.not-found .insert-coin { margin-top: 28px; }
