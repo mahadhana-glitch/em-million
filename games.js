@@ -151,4 +151,14 @@ export const games = [
     scoreOrder: 'asc',
     variants: [['3', '3×3'], ['4', '4×4'], ['5', '5×5']],
   },
+  {
+    id: 'reaction',
+    title: 'Reaction Test',
+    category: 'Casual',
+    description: 'Wait for green, then hit it. Five tries, average in milliseconds.',
+    color: '#f0ff4f',
+    highScore: true,
+    scoreLabel: 'AVG MS',
+    scoreOrder: 'asc',
+  },
 ];

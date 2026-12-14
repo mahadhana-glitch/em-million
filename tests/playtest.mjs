@@ -432,6 +432,37 @@ await page.$eval('.st-board', el => el.scrollIntoView({ block: 'center' }));
 }
 await page.setViewport({ width: 1280, height: 900 });
 
+// ---------- REACTION TEST ----------
+await open('reaction');
+check('reaction waits for START', (await g('d.state')) === 'idle' && (await txt('#hud-hi')) === '--');
+await page.keyboard.press('Space');
+check('reaction arms on Space (red)', (await g('d.state')) === 'waiting' && await page.$eval('.rx-pad', e => e.classList.contains('wait')));
+await page.click('.rx-pad');
+check('reaction early tap is a FOUL and not counted', (await g('d.fouls')) === 1 && (await g('d.times')).length === 0 && (await txt('.rx-big')) === 'FOUL!');
+async function reactRound(ms) {
+  for (let i = 0; i < 5; i++) {
+    if ((await g('d.state')) !== 'waiting') await page.keyboard.press('Space');
+    await g('d.goNow()'); await g(`d.backdate(${ms})`);
+    await page.keyboard.press('Space');
+  }
+  return waitFor(async () => (await overlayTitle()) === 'RESULTS', 2000);
+}
+check('reaction 5 tries -> results', await reactRound(300), await overlayTitle());
+const t1 = await g('d.times');
+check('reaction times recorded', t1.length === 5 && t1.every(t => t >= 300 && t < 400), JSON.stringify(t1));
+const hi1 = Number(await txt('#hud-hi'));
+check('reaction first average is the hi-score', hi1 >= 300 && hi1 < 400, String(hi1));
+await page.click('.overlay-btn');
+check('reaction restart', (await g('d.state')) === 'idle' && (await g('d.times')).length === 0);
+await reactRound(600); await page.click('.overlay-btn');
+check('reaction slower average does NOT replace the best', Number(await txt('#hud-hi')) === hi1, await txt('#hud-hi'));
+await reactRound(200);
+const hi2 = Number(await txt('#hud-hi'));
+check('reaction faster average replaces the best', hi2 < hi1 && hi2 >= 200 && (await page.$('.overlay .new-hi')) !== null, `${hi2} vs ${hi1}`);
+await page.click('.overlay-btn');
+fit = await fitsPhone('reaction', '.rx-pad');
+check('reaction fits a phone', fit.ok, fit.why);
+
 // ---------- PORTAL ----------
 await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
 check(`portal ${games.length} cards`, (await page.$$eval('.card', e => e.length)) === games.length);
