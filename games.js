@@ -131,4 +131,13 @@ export const games = [
     highScore: true,
     scorePad: 4,
   },
+  {
+    id: 'tic-tac-toe',
+    title: 'Tic-Tac-Toe',
+    category: 'Board',
+    description: 'Three in a row. Beat the computer on Easy, survive it on Hard, or play a friend.',
+    color: '#ff5a3d',
+    highScore: false,
+    scoreLabel: 'RECORD',
+  },
 ];

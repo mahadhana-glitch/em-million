@@ -357,6 +357,37 @@ check('mole bonk restart', (await g('d.state')) === 'idle' && (await txt('#hud-s
 fit = await fitsPhone('mole-bonk', '.mb-board');
 check('mole bonk fits a phone', fit.ok, fit.why);
 
+// ---------- TIC-TAC-TOE ----------
+await open('tic-tac-toe');
+await page.click('[data-mode="hard"]');
+await g('d.setDelay(0)');
+let tttLosses = 0;
+for (let n = 0; n < 24; n++) {
+  await g('d.newGame()');
+  for (let k = 0; k < 9 && !(await g('d.over')); k++) {
+    await waitFor(async () => (await g('d.over')) || (await g('d.turn')) === (await g('d.human')), 2000);
+    if (await g('d.over')) break;
+    await g('(() => { const f = d.board.map((v, i) => v ? -1 : i).filter(i => i >= 0); return d.play(f[Math.floor(Math.random() * f.length)]); })()');
+  }
+  await waitFor(() => g('d.over'), 2000);
+}
+const hardRec = await g('d.records.hard');
+check('tic-tac-toe Hard never loses (24 random games)', hardRec.w === 0 && hardRec.w + hardRec.l + hardRec.d === 24, JSON.stringify(hardRec));
+await g('d.setDelay(380)');
+await page.click('[data-mode="two"]');
+for (const i of [0, 3, 1, 4]) await page.click(`.tt-cell[data-i="${i}"]`);
+await page.keyboard.press('Digit3');
+check('tic-tac-toe 2 players: X wins by key', await waitFor(async () => (await overlayTitle()) === 'X WINS!', 2000), await overlayTitle());
+check('tic-tac-toe win line + record', (await page.$$eval('.tt-cell.win', e => e.length)) === 3 && (await txt('#hud-score')) === 'X:1 O:0 D:0', await txt('#hud-score'));
+await page.click('.overlay-btn');
+check('tic-tac-toe play again', !(await g('d.over')) && (await g('d.board')).every(v => v === null));
+await page.click('[data-mode="easy"]');
+check('tic-tac-toe easy record shown', /^W\d+ L\d+ D\d+$/.test(await txt('#hud-score')));
+await restart();
+check('tic-tac-toe restart', !(await g('d.over')));
+fit = await fitsPhone('tic-tac-toe', '.tt-board');
+check('tic-tac-toe fits a phone', fit.ok, fit.why);
+
 // ---------- PORTAL ----------
 await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
 check(`portal ${games.length} cards`, (await page.$$eval('.card', e => e.length)) === games.length);
