@@ -2,7 +2,25 @@
 
 A retro arcade game portal that runs in the browser. It's plain HTML, CSS and JavaScript (ES modules), built with [Vite](https://vite.dev).
 
-**Wave 1 games:** Fiver (daily five-letter word game), Chess, Snake, Breakout, 2048, Minesweeper, Memory Match, Connect Four.
+## Games
+
+| Game | Category | What it is |
+|---|---|---|
+| Fiver | Word | Daily five-letter word guessing game |
+| Grouped | Word | Sort 16 words into four hidden groups of four (daily + practice, 120 puzzles) |
+| Wordtrail | Word | Trace themed words through a 6×8 letter board; one trail word spans it edge to edge (daily + practice, 63 boards) |
+| Chess | Board | Play the computer (our own engine) |
+| Connect Four | Board | Drop discs, four in a row |
+| Tic-Tac-Toe | Board | Easy, Hard (never loses) or 2 players on one device |
+| Snake | Arcade | Eat, grow, don't bite yourself |
+| Breakout | Arcade | Paddle, ball, bricks |
+| Rockblast | Arcade | Turn, thrust and shoot drifting space rocks; saucer, waves, extra ships |
+| 2048 | Puzzle | Slide and merge to 2048 |
+| Minesweeper | Puzzle | Three difficulties, best time each |
+| Sliding Tiles | Puzzle | 3×3, 4×4 and 5×5 number puzzles, best moves and time per size |
+| Memory Match | Casual | Flip and match pairs |
+| Mole Bonk | Casual | 30 seconds of bonking moles (not bombs), with combos |
+| Reaction Test | Casual | Wait for green; best average of five tries in ms |
 
 ## Run it
 
@@ -10,6 +28,25 @@ A retro arcade game portal that runs in the browser. It's plain HTML, CSS and Ja
 npm install
 npm run dev        # local dev server with hot reload (http://localhost:5173)
 ```
+
+## Test it
+
+```bash
+npm run dev                                    # in one terminal
+npm run playtest -- http://localhost:5173/     # in another
+```
+
+`tests/playtest.mjs` drives your installed Chrome (set `CHROME_PATH` if it isn't found) through every game: start, score, finish, restart, hi-score, plus a phone-width check and real touch input where it matters. It fails on any console error or warning.
+
+Puzzle content has its own checks:
+
+```bash
+npm run check:grouped      # Grouped: shape, spelling, giveaway labels, ambiguous compound / hidden-word groups
+npm run build:wordtrail    # Wordtrail: regenerate boards (+ bonus dictionary) from scripts/wordtrail-themes.mjs
+npm run check:wordtrail    # Wordtrail: verify every shipped board (--show N prints one)
+```
+
+The Wordtrail builder is seeded, so rebuilding gives the same boards. To add a theme, add `[clue, TRAIL WORD, 'POOL OF WORDS']` to `scripts/wordtrail-themes.mjs`, then build and check. Grouped puzzles live in `games/grouped/puzzles.js` (easiest group first); run the checker after editing.
 
 ## Build it
 
@@ -59,7 +96,7 @@ games/<id>/
 
 ## Add a new game
 
-1. **Make a folder** `games/<id>/` (for example `games/tic-tac-toe/`).
+1. **Make a folder** `games/<id>/` (for example `games/coin-flip/`).
 
 2. **Write `games/<id>/index.js`.** It exports an object with `howTo` and `mount`:
 
@@ -67,7 +104,7 @@ games/<id>/
    import './style.css'; // optional
 
    export default {
-     howTo: ['Click a square to place your mark.', 'Three in a row wins.'],
+     howTo: ['Pick HEADS or TAILS before the coin lands.', 'Every right call adds one to your streak.'],
      mount(stage, api) {
        stage.innerHTML = `<div class="my-board">...</div>`;
        let score = 0;
@@ -114,9 +151,9 @@ games/<id>/
 4. **Add one entry to `games.js`:**
 
    ```js
-   { id: 'tic-tac-toe', title: 'Tic-tac-toe', category: 'Board',
-     description: 'Three in a row beats the computer.', color: '#ff6bf0',
-     highScore: false, scoreLabel: 'RECORD' },
+   { id: 'coin-flip', title: 'Coin Flip', category: 'Casual',
+     description: 'Call it in the air. How long can your streak go?', color: '#ff6bf0',
+     highScore: true, scoreLabel: 'STREAK' },
    ```
 
    The comment at the top of `games.js` lists every field (`scoreOrder: 'asc'` for "lower is better", `scoreFormat: 'time'`, `scorePad`, `variants`).
@@ -152,8 +189,9 @@ Unknown in-app routes (e.g. `#/play/nope`) show the same GAME OVER screen inside
 
 ## Notes
 
-- **Saved data** (hi-scores, favorites, mute, daily Fiver progress) lives in `localStorage` under keys starting with `em.million.`. If storage is blocked, everything still works for the current visit.
+- **Saved data** (hi-scores, favorites, mute, daily Fiver / Grouped / Wordtrail progress and streaks) lives in `localStorage` under keys starting with `em.million.`. If storage is blocked, everything still works for the current visit.
 - **Reduced motion:** all CSS animations and transitions are turned off when the system asks for reduced motion.
 - **Fiver words** are in `games/fiver/words.js`: 858 hand-picked answers (in a fixed shuffled order, so the daily word is the same for everyone) and about 13k accepted guesses built from a public-domain dictionary.
 - **Chess:** chess.js (BSD-2-Clause) handles the rules. The computer player is our own engine (`games/chess/engine.js`, alpha-beta search with its own fast move generator, verified with perft) and runs in a Web Worker so the page never freezes.
-- All game art is original pixel art drawn in code. There are no image files.
+- **Wordtrail's bonus dictionary** (`games/wordtrail/dict.js`, about 270 KB gzipped) is built from a public-domain word list and loads lazily, only on the Wordtrail page.
+- All game art is original pixel or vector art drawn in code. There are no image files.
