@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "playtest": "node tests/playtest.mjs"
+    "playtest": "node tests/playtest.mjs",
+    "check:grouped": "node scripts/check-grouped.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0"

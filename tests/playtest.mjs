@@ -8,6 +8,7 @@
 // Needs the dev server: games expose test hooks (window.__emGame) only in dev.
 // Uses your installed Chrome; set CHROME_PATH if it lives somewhere else.
 import puppeteer from 'puppeteer-core';
+import { games } from '../games.js';
 const BASE = process.argv[2] || 'http://localhost:5173/';
 const CHROME = process.env.CHROME_PATH || {
   darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -30,6 +31,24 @@ const waitFor = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now
 const g = (expr) => page.evaluate(`(async () => { const d = window.__emGame.debug; return ${expr}; })()`);
 async function open(id) { await page.goto(BASE + '#/play/' + id, { waitUntil: 'networkidle0' }); await waitFor(() => page.evaluate(() => !!window.__emGame)); }
 async function restart() { await page.click('#restart'); await sleep(150); }
+const clickAll = async (sels) => { for (const s of sels) await page.click(s); };
+// Phone check: at 390px wide the game's main element is fully on screen and
+// the page doesn't scroll sideways.
+async function fitsPhone(id, sel) {
+  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
+  await open(id);
+  await sleep(200);
+  const r = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return { ok: false, why: 'missing ' + sel };
+    const b = el.getBoundingClientRect();
+    const over = document.documentElement.scrollWidth - innerWidth;
+    return { ok: over <= 0 && b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.width > 0, why: `overflow ${over}px, ${Math.round(b.left)}..${Math.round(b.right)} of ${innerWidth}` };
+  }, sel);
+  await page.setViewport({ width: 1280, height: 900 });
+  return r;
+}
 
 try {
 await page.goto(BASE, { waitUntil: 'networkidle0' });
@@ -203,9 +222,40 @@ check('fiver streak reset, best kept', (await txt('#hud-score')) === '0' && (awa
 await page.click('.overlay-btn');
 check('fiver next word', !(await g('d.done')) && (await page.$$eval('.fv-tile.absent,.fv-tile.correct,.fv-tile.present', e => e.length)) === 0);
 
+// ---------- GROUPED ----------
+await open('grouped');
+check('grouped deals 16 words', (await page.$$eval('.gr-tile', e => e.length)) === 16);
+let gg = await g('d.groups');
+const tile = w => `.gr-tile[data-w="${w}"]`;
+await clickAll([...gg[0].words.slice(0, 3), gg[1].words[0]].map(tile));
+check('grouped submit waits for 4', !(await page.$eval('.gr-submit', b => b.disabled)));
+await page.click('.gr-submit');
+check('grouped "one away" hint', (await txt('.gr-toast')) === 'ONE AWAY...' && (await g('d.mistakes')) === 1, await txt('.gr-toast'));
+await page.click('[data-act="clear"]');
+await clickAll(gg[0].words.map(tile)); await page.click('.gr-submit');
+check('grouped solves a group', (await page.$$eval('.gr-group', e => e.length)) === 1 && (await page.$$eval('.gr-tile', e => e.length)) === 12);
+await page.reload({ waitUntil: 'networkidle0' }); await waitFor(() => page.evaluate(() => !!window.__emGame));
+check('grouped daily progress survives reload', (await page.$$eval('.gr-group', e => e.length)) === 1 && (await g('d.mistakes')) === 1);
+gg = await g('d.groups');
+for (const lv of [1, 2, 3]) { await clickAll(gg[lv].words.map(tile)); await page.click('.gr-submit'); }
+check('grouped win overlay', await waitFor(async () => (await overlayTitle()) === 'SOLVED!', 3000), await overlayTitle());
+check('grouped streak 1 + hi-score', (await txt('#hud-score')) === '1' && (await txt('#hud-hi')) === '1');
+check('grouped share grid has no answers', /^[🟨🟩🟦🟪\n]+$/u.test(await txt('.gr-share')) && (await txt('.gr-share')).split('\n').length === 5);
+await page.click('.overlay-btn');
+check('grouped practice deals a new puzzle', (await g('d.mode')) === 'practice' && (await page.$$eval('.gr-tile', e => e.length)) === 16);
+gg = await g('d.groups');
+for (let i = 0; i < 4; i++) { await clickAll([...gg[0].words.slice(0, 3), gg[1].words[i]].map(tile)); await page.click('.gr-submit'); if (i < 3) await page.click('[data-act="clear"]'); }
+check('grouped loss after 4 mistakes', await waitFor(async () => (await overlayTitle()) === 'NEXT TIME!', 3000), await overlayTitle());
+check('grouped loss reveals every group', (await page.$$eval('.gr-group', e => e.length)) === 4);
+check('grouped streak reset, best kept', (await txt('#hud-score')) === '0' && (await txt('#hud-hi')) === '1');
+await restart();
+check('grouped restart', !(await g('d.done')) && (await page.$$eval('.gr-tile', e => e.length)) === 16);
+let fit = await fitsPhone('grouped', '.gr-wrap');
+check('grouped fits a phone', fit.ok, fit.why);
+
 // ---------- PORTAL ----------
 await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
-check('portal 8 cards', (await page.$$eval('.card', e => e.length)) === 8);
+check(`portal ${games.length} cards`, (await page.$$eval('.card', e => e.length)) === games.length);
 check('portal card shows hi-score', (await page.$$eval('.card-hi', e => e.map(x => x.textContent).join('|'))).includes('000010'));
 await page.type('#search', 'mine');
 check('portal search', (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join() === 'Minesweeper');

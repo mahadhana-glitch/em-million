@@ -95,4 +95,13 @@ export const games = [
     highScore: false,
     scoreLabel: 'RECORD',
   },
+  {
+    id: 'grouped',
+    title: 'Grouped',
+    category: 'Word',
+    description: 'Sixteen words, four hidden groups. Find the links before you run out of guesses.',
+    color: '#a3ff3d',
+    highScore: true,
+    scoreLabel: 'STREAK',
+  },
 ];
