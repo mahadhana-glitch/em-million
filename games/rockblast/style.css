@@ -1,0 +1,6 @@
+.rb-wrap { width: min(100%, 640px); }
+.rb-touch { display: none; grid-template-columns: 64px 64px 1fr 1fr; gap: 8px; width: min(100%, 480px); user-select: none; -webkit-user-select: none; touch-action: none; }
+.rb-touch .px-btn { margin: 0; height: 60px; font-size: 12px; touch-action: none; }
+.rb-touch .px-btn.down { background: color-mix(in srgb, var(--c) 40%, var(--panel)); transform: translateY(2px); }
+.rb-fire { --c: #ff4fd8; }
+@media (pointer: coarse) { .rb-touch { display: grid; } }

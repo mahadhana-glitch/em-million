@@ -308,6 +308,35 @@ wp = await g('d.puzzle'); wnames = Object.keys(wp.words);
 check('wordtrail touch drag works on a phone', (await g('d.found')).includes(wnames[2]));
 await page.setViewport({ width: 1280, height: 900 });
 
+// ---------- ROCKBLAST ----------
+await open('rockblast');
+check('rockblast waits for launch', (await g('d.state')) === 'ready' && (await g('d.rocks')) === 4);
+await page.keyboard.down('ArrowLeft'); await sleep(250); await page.keyboard.up('ArrowLeft');
+check('rockblast starts on a key', (await g('d.state')) === 'running');
+await page.keyboard.down('Space'); await sleep(60); await page.keyboard.up('Space');
+await g('d.breakRock(0)');
+check('rockblast large rock splits + scores 20', (await g('d.rocks')) === 5 && (await txt('#hud-score')) === '000020', `${await g('d.rocks')} rocks, ${await txt('#hud-score')}`);
+await g('d.addScore(9980)');
+check('rockblast extra ship at 10,000', (await g('d.lives')) === 4);
+await g('d.clearRocks()');
+check('rockblast next wave', await waitFor(async () => (await g('d.wave')) === 2, 3000) && (await g('d.rocks')) === 5);
+await g('d.spawnUfo()');
+check('rockblast saucer appears', await g('d.ufo'));
+for (let i = 0; i < 12 && (await g('d.state')) !== 'over'; i++) { await waitFor(() => g('d.alive || d.state === "over"'), 6000); await g('d.killShip()'); }
+check('rockblast game over', await waitFor(async () => (await overlayTitle()) === 'GAME OVER', 3000), await overlayTitle());
+check('rockblast hi-score saved', (await txt('#hud-hi')) === '010000', await txt('#hud-hi'));
+await page.click('.overlay-btn');
+check('rockblast restart', !(await overlayOpen()) && (await g('d.state')) === 'ready' && (await g('d.lives')) === 3 && (await txt('#hud-score')) === '000000');
+fit = await fitsPhone('rockblast', 'canvas');
+check('rockblast fits a phone', fit.ok, fit.why);
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' }); await open('rockblast');
+check('rockblast touch buttons shown on a phone', await page.$eval('.rb-touch', el => getComputedStyle(el).display === 'grid' && el.getBoundingClientRect().right <= innerWidth));
+await page.$eval('.rb-thrust', el => el.scrollIntoView({ block: 'center' }));
+{ const b = await page.$eval('.rb-thrust', el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await page.touchscreen.tap(b[0], b[1]); }
+check('rockblast THRUST button launches', (await g('d.state')) === 'running');
+await page.setViewport({ width: 1280, height: 900 });
+
 // ---------- PORTAL ----------
 await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
 check(`portal ${games.length} cards`, (await page.$$eval('.card', e => e.length)) === games.length);
@@ -315,8 +344,19 @@ check('portal card shows hi-score', (await page.$$eval('.card-hi', e => e.map(x 
 await page.type('#search', 'mine');
 check('portal search', (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join() === 'Minesweeper');
 await page.$eval('#search', e => { e.value = ''; e.dispatchEvent(new Event('input')); });
-await page.click('[data-tab="Arcade"]');
-check('portal category tab', (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join() === 'Snake,Breakout');
+for (const cat of ['Arcade', 'Puzzle', 'Word', 'Board', 'Casual']) {
+  await page.click(`[data-tab="${cat}"]`);
+  const want = games.filter((x) => x.category === cat).map((x) => x.title).join();
+  const got = (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join();
+  check(`portal ${cat} tab`, got === want, got);
+}
+await page.click('[data-tab="All"]');
+for (const [q, want] of [['trail', 'Wordtrail'], ['groups', 'Grouped'], ['rocks', 'Rockblast']]) {
+  await page.$eval('#search', (e, q) => { e.value = q; e.dispatchEvent(new Event('input')); }, q);
+  const got = (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join();
+  check(`portal search "${q}"`, got === want, got);
+}
+await page.$eval('#search', e => { e.value = ''; e.dispatchEvent(new Event('input')); });
 await page.click('[data-tab="All"]');
 await page.click('[data-fav="memory"]');
 check('portal favorite pins to top', (await page.$eval('.card-title', e => e.textContent)) === 'Memory Match');

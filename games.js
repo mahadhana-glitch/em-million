@@ -113,4 +113,13 @@ export const games = [
     highScore: true,
     scoreLabel: 'STREAK',
   },
+  {
+    id: 'rockblast',
+    title: 'Rockblast',
+    category: 'Arcade',
+    description: 'Spin, thrust and blast drifting space rocks into smaller and smaller bits.',
+    color: '#dfe8ff',
+    highScore: true,
+    scorePad: 6,
+  },
 ];
