@@ -19,7 +19,7 @@ export default {
   mount(stage, api) {
     const color = api.game.color;
     stage.innerHTML = `
-      <div class="rb-wrap"><canvas class="game-canvas" width="${W}" height="${H}" role="img" aria-label="Rockblast playfield"></canvas></div>
+      <div class="rb-wrap" style="width:min(100%, 640px)"><canvas class="game-canvas" width="${W}" height="${H}" role="img" aria-label="Rockblast playfield"></canvas></div>
       <div class="rb-touch" aria-label="Ship controls">
         <button type="button" class="px-btn" data-k="left" aria-label="Turn left">&#9664;</button>
         <button type="button" class="px-btn" data-k="right" aria-label="Turn right">&#9654;</button>
@@ -82,7 +82,7 @@ export default {
       startWave();
       state = 'ready';
       api.setScore(0);
-      api.setStatus('Press an arrow key, Space or a button to launch');
+      api.setStatus('Arrow key or FIRE to launch');
       draw();
     }
 
@@ -99,7 +99,7 @@ export default {
       if (state === 'running') {
         state = 'paused';
         cancelAnimationFrame(raf);
-        api.setStatus('Paused. Press P, an arrow key or a button to continue');
+        api.setStatus('Paused: P or any control');
         draw();
       } else if (state === 'paused') go();
     }

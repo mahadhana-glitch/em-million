@@ -346,13 +346,15 @@ export default {
     });
 
     start('daily');
-    // fetch the bonus-word list once the board is showing
-    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
-    idle(() => loadDict().then((d) => { dict = d; }).catch(() => {}));
+    // fetch the bonus-word list when the player first touches the board (or after a
+    // few seconds), so it never competes with the page's first paint
+    const preload = () => { clearTimeout(preloadTimer); stage.removeEventListener('pointerdown', preload); loadDict().then((d) => { dict = d; }).catch(() => {}); };
+    const preloadTimer = setTimeout(preload, 4000);
+    stage.addEventListener('pointerdown', preload);
 
     return {
       restart() { start('practice'); },
-      destroy() { clearTimeout(toastTimer); clearTimeout(finishTimer); drag = null; },
+      destroy() { clearTimeout(toastTimer); clearTimeout(finishTimer); clearTimeout(preloadTimer); drag = null; },
       debug: {
         get puzzle() { return puzzle; }, get found() { return found; }, get done() { return done; },
         get hintsUsed() { return hintsUsed; }, get hintWord() { return hintWord; }, get bonus() { return bonus; },

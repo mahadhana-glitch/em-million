@@ -153,7 +153,7 @@ export default {
       gridEl.innerHTML = order.map((w) => `<button type="button" class="gr-tile${w.length > 8 ? ' xl' : w.length > 6 ? ' lg' : ''}" data-w="${w}" aria-pressed="${selected.has(w)}">${w}</button>`).join('');
       gridEl.hidden = order.length === 0;
       const left = MAX_MISTAKES - mistakes;
-      mistakesEl.innerHTML = done ? '' : `MISTAKES LEFT <span class="gr-dots" aria-label="${left} of ${MAX_MISTAKES}">${'<i></i>'.repeat(left)}${'<i class="used"></i>'.repeat(mistakes)}</span>`;
+      mistakesEl.innerHTML = done ? '' : `MISTAKES LEFT <span class="gr-dots" role="img" aria-label="${left} of ${MAX_MISTAKES}">${'<i></i>'.repeat(left)}${'<i class="used"></i>'.repeat(mistakes)}</span>`;
       submitBtn.disabled = done || selected.size !== 4;
       clearBtn.disabled = done || selected.size === 0;
       stage.querySelector('[data-act="shuffle"]').disabled = done;
