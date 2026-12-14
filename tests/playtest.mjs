@@ -388,6 +388,50 @@ check('tic-tac-toe restart', !(await g('d.over')));
 fit = await fitsPhone('tic-tac-toe', '.tt-board');
 check('tic-tac-toe fits a phone', fit.ok, fit.why);
 
+// ---------- SLIDING TILES ----------
+await open('sliding-tiles');
+check('sliding tiles 3x3 shuffled', (await page.$$eval('.st-tile', e => e.length)) === 8 && !(await g('d.solved')) && (await txt('#hud-hi-label')) === 'HI 3×3');
+// solvable: count inversions (odd width -> must be even)
+const inv = (t) => { const a = t.filter(Boolean); let n = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (a[i] > a[j]) n++; return n; };
+check('sliding tiles shuffle is solvable', inv(await g('d.tiles')) % 2 === 0);
+const before3 = JSON.stringify(await g('d.tiles'));
+for (const k of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(k);
+check('sliding tiles arrow keys move tiles', JSON.stringify(await g('d.tiles')) !== before3 && (await g('d.moves')) >= 2, `${await g('d.moves')} moves`);
+await g('d.nearlySolve()');
+const lastTile = await g('d.tiles.indexOf(8)');
+await page.click(`.st-tile[data-v="8"]`);
+check('sliding tiles solved overlay', await waitFor(async () => (await overlayTitle()) === 'SOLVED!', 2000), `${await overlayTitle()} (tile at ${lastTile})`);
+const best3 = await txt('#hud-hi');
+check('sliding tiles best moves (lower wins) + best time', /^\d+$/.test(best3) && /BEST TIME 3×3: \d:\d\d/.test(await txt('.st-best')), `${best3} | ${await txt('.st-best')}`);
+await page.click('.overlay-btn');
+for (let k = 0; k < 6; k++) await page.keyboard.press(['ArrowLeft', 'ArrowRight'][k % 2]);
+await g('d.nearlySolve()'); await g('d.slide("left")');
+await waitFor(async () => (await overlayTitle()) === 'SOLVED!', 2000);
+check('sliding tiles worse score keeps the best', (await txt('#hud-hi')) === best3, `${await txt('#hud-hi')} vs ${best3}`);
+await page.click('.overlay-btn');
+await page.click('[data-size="5"]');
+check('sliding tiles 5x5', (await page.$$eval('.st-tile', e => e.length)) === 24 && (await txt('#hud-hi-label')) === 'HI 5×5' && (await txt('#hud-hi')) === '--');
+await restart();
+check('sliding tiles restart', (await g('d.moves')) === 0 && !(await g('d.solved')) && (await g('d.size')) === 5);
+await page.click('[data-size="3"]');
+fit = await fitsPhone('sliding-tiles', '.st-board');
+check('sliding tiles fits a phone', fit.ok, fit.why);
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' }); await open('sliding-tiles');
+await page.$eval('.st-board', el => el.scrollIntoView({ block: 'center' }));
+{
+  const before = JSON.stringify(await g('d.tiles'));
+  const r = await page.$eval('.st-board', el => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+  let moved = false;
+  for (const [dx, dy] of [[-80, 0], [80, 0], [0, -80], [0, 80]]) {
+    await page.touchscreen.touchStart(r[0], r[1]); await page.touchscreen.touchMove(r[0] + dx / 2, r[1] + dy / 2); await page.touchscreen.touchMove(r[0] + dx, r[1] + dy); await page.touchscreen.touchEnd();
+    await sleep(80);
+    if (JSON.stringify(await g('d.tiles')) !== before) { moved = true; break; }
+  }
+  check('sliding tiles swipe works on a phone', moved);
+}
+await page.setViewport({ width: 1280, height: 900 });
+
 // ---------- PORTAL ----------
 await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
 check(`portal ${games.length} cards`, (await page.$$eval('.card', e => e.length)) === games.length);

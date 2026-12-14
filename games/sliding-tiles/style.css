@@ -1,0 +1,35 @@
+.st-board {
+  --n: 4;
+  position: relative;
+  width: min(100%, 400px);
+  aspect-ratio: 1;
+  padding: 6px;
+  background: #0b0816;
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--c) 55%, #000);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.st-tile {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: calc((100% - 12px) / var(--n));
+  height: calc((100% - 12px) / var(--n));
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #fff;
+  font-family: var(--font-pixel);
+  font-size: calc(70px / var(--n) + 4px);
+  transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
+  transition: transform 0.09s steps(3);
+  cursor: pointer;
+  touch-action: none;
+}
+.st-tile::before { content: ''; position: absolute; inset: 3px; z-index: -1; background: #2a2550; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.35); }
+.st-tile { isolation: isolate; }
+.st-tile.home::before { background: color-mix(in srgb, var(--c) 70%, #1b1736); }
+.st-tile.home { color: #0b0816; }
+.st-tile:disabled { cursor: default; }
+.st-best { margin: 2px 0 0; font-family: var(--font-pixel); font-size: 9px; color: var(--muted); }

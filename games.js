@@ -140,4 +140,15 @@ export const games = [
     highScore: false,
     scoreLabel: 'RECORD',
   },
+  {
+    id: 'sliding-tiles',
+    title: 'Sliding Tiles',
+    category: 'Puzzle',
+    description: 'Slide the numbered tiles back into order on a 3×3, 4×4 or 5×5 board.',
+    color: '#8a7dff',
+    highScore: true,
+    scoreLabel: 'MOVES',
+    scoreOrder: 'asc',
+    variants: [['3', '3×3'], ['4', '4×4'], ['5', '5×5']],
+  },
 ];
