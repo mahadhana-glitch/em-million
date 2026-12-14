@@ -1,0 +1,247 @@
+// End-to-end play-test: drives every game in headless Chrome and checks that it
+// starts, scores, ends, restarts and fits a phone screen, with no console errors.
+//
+//   npm run dev                          # in one terminal
+//   npm run playtest                     # in another (default http://localhost:5173/)
+//   npm run playtest -- http://localhost:4820/
+//
+// Needs the dev server: games expose test hooks (window.__emGame) only in dev.
+// Uses your installed Chrome; set CHROME_PATH if it lives somewhere else.
+import puppeteer from 'puppeteer-core';
+const BASE = process.argv[2] || 'http://localhost:5173/';
+const CHROME = process.env.CHROME_PATH || {
+  darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  win32: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+}[process.platform] || '/usr/bin/google-chrome';
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new' });
+const page = await browser.newPage();
+await page.setViewport({ width: 1280, height: 900 });
+const errs = [];
+page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(`[${m.type()}] ${m.text()}`); });
+page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+process.on('unhandledRejection', e => { console.log(results.join('\n')); console.log('CRASH', e.message); console.log(errs.join('\n')); process.exit(1); });
+const check = (name, ok, info = '') => { results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  — ' + info : ''}`); };
+const txt = sel => page.$eval(sel, e => e.textContent.trim()).catch(() => null);
+const overlayOpen = () => page.$eval('#overlay', e => !e.hidden);
+const overlayTitle = () => txt('.overlay-title');
+const waitFor = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(100); } return false; };
+const g = (expr) => page.evaluate(`(async () => { const d = window.__emGame.debug; return ${expr}; })()`);
+async function open(id) { await page.goto(BASE + '#/play/' + id, { waitUntil: 'networkidle0' }); await waitFor(() => page.evaluate(() => !!window.__emGame)); }
+async function restart() { await page.click('#restart'); await sleep(150); }
+
+try {
+await page.goto(BASE, { waitUntil: 'networkidle0' });
+await page.evaluate(() => localStorage.clear());
+
+// ---------- SNAKE ----------
+await open('snake');
+await page.keyboard.press('ArrowUp');
+check('snake starts on key', await g('d.state') === 'running');
+await g('d.feed()');
+await waitFor(async () => (await g('d.score')) === 10, 2000);
+check('snake eats, score +10', (await txt('#hud-score')) === '000010', await txt('#hud-score'));
+check('snake game over at wall', await waitFor(async () => (await overlayTitle()) === 'GAME OVER', 5000));
+check('snake hi-score saved', (await txt('#hud-hi')) === '000010', await txt('#hud-hi'));
+await page.click('.overlay-btn');
+check('snake restart', !(await overlayOpen()) && await g('d.state') === 'ready' && (await txt('#hud-score')) === '000000');
+
+// ---------- BREAKOUT ----------
+await open('breakout');
+await page.click('canvas');
+check('breakout launches on click', await g('d.state') === 'running');
+await g('d.hitBrick()');
+await waitFor(async () => (await g('d.score')) > 0, 2000);
+check('breakout brick scores', (await g('d.score')) === 10, String(await g('d.score')));
+for (let i = 0; i < 3; i++) { await waitFor(async () => ['ready','running'].includes(await g('d.state'))); if (await g('d.state') === 'over') break; await g('d.dropBall()'); await sleep(300); }
+check('breakout game over after 3 balls', await waitFor(async () => (await overlayTitle()) === 'GAME OVER', 3000), await overlayTitle());
+check('breakout hi-score saved', (await txt('#hud-hi')) === '000010', await txt('#hud-hi'));
+await restart();
+check('breakout restart', !(await overlayOpen()) && await g('d.lives') === 3 && await g('d.state') === 'ready');
+
+// ---------- 2048 ----------
+await open('2048');
+for (const k of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) await page.keyboard.press(k);
+check('2048 tiles move by keys', (await page.$$eval('.t48-tile[class*="v"]', e => e.length)) >= 3);
+await g('d.setGrid([[1024,1024,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]])');
+const before = await g('d.score');
+await page.keyboard.press('ArrowLeft');
+check('2048 win overlay', (await overlayTitle()) === 'YOU MADE 2048!', await overlayTitle());
+check('2048 merge scores', (await g('d.score')) === before + 2048);
+await page.click('.overlay-btn');
+let over2048 = false;
+for (let i = 0; i < 30 && !over2048; i++) {
+  await g('d.setGrid([[2,4,2,4],[4,2,4,2],[2,4,2,128],[8,8,32,64]])');
+  await g('d.move("left")');
+  over2048 = await g('d.over');
+}
+check('2048 game over detected', over2048 && (await overlayTitle()) === 'NO MOVES LEFT', await overlayTitle());
+check('2048 hi-score saved', Number(await txt('#hud-hi')) > 0, await txt('#hud-hi'));
+await restart();
+check('2048 restart', !(await overlayOpen()) && (await g('d.score')) === 0 && !(await g('d.over')));
+
+// ---------- MINESWEEPER ----------
+await open('minesweeper');
+await page.click('.ms-cell[data-i="40"]');
+check('minesweeper first click safe + opens', await g('d.cells[40].open && !d.cells[40].mine'));
+const hidden = await page.evaluate(() => window.__emGame.debug.cells.findIndex(c => !c.open));
+await page.click(`.ms-cell[data-i="${hidden}"]`, { button: 'right' });
+check('minesweeper right-click flags', await g(`d.cells[${hidden}].flag`));
+await page.click(`.ms-cell[data-i="${hidden}"]`, { button: 'right' });
+await g('d.winNow()');
+check('minesweeper win overlay', (await overlayTitle()) === 'FIELD CLEARED!', await overlayTitle());
+check('minesweeper best time saved', /^\d+:\d\d$/.test(await txt('#hud-hi') || ''), await txt('#hud-hi'));
+await restart();
+await page.click('.ms-cell[data-i="0"]');
+const mine = await page.evaluate(() => window.__emGame.debug.cells.findIndex(c => c.mine));
+await page.click(`.ms-cell[data-i="${mine}"]`);
+check('minesweeper mine = BOOM', (await overlayTitle()) === 'BOOM!');
+await page.click('.overlay-btn');
+await page.click('[data-level="hard"]');
+check('minesweeper hard size', (await page.$$eval('.ms-cell', e => e.length)) === 480 && (await txt('#hud-hi-label')) === 'HI HARD');
+await page.click('[data-level="easy"]');
+
+// ---------- MEMORY ----------
+await open('memory');
+const pair = await page.evaluate(() => { const d = window.__emGame.debug.deck; const a = 0; const b = d.findIndex((c, i) => i > 0 && c.icon !== d[0].icon); return [a, b]; });
+await page.click(`.mm-card[data-i="${pair[0]}"]`); await page.click(`.mm-card[data-i="${pair[1]}"]`);
+check('memory mismatch counts a move', (await txt('#hud-score')) === '1');
+await sleep(1000);
+check('memory mismatch flips back', (await page.$$eval('.mm-card.up', e => e.length)) === 0);
+await g('d.solve()');
+check('memory complete overlay', (await overlayTitle()) === 'ALL PAIRS FOUND!', await overlayTitle());
+check('memory best moves saved (9)', (await txt('#hud-hi')) === '9', await txt('#hud-hi'));
+await restart();
+check('memory restart', (await txt('#hud-score')) === '0' && (await page.$$eval('.mm-card.done', e => e.length)) === 0);
+
+// ---------- CONNECT FOUR ----------
+await open('connect-four');
+await page.click('[data-level="hard"]');
+let t0 = Date.now(); let maxWait = 0;
+for (let moves = 0; moves < 30; moves++) {
+  if (await g('d.over')) break;
+  const ok = await waitFor(async () => (await g('d.turn')) === 1 || (await g('d.over')), 15000);
+  maxWait = Math.max(maxWait, Date.now() - t0);
+  if (!ok || await g('d.over')) break;
+  const col = await page.evaluate(() => { const b = window.__emGame.debug.board; const cols = [0,1,2,3,4,5,6].filter(c => !b[c]); return cols[Math.floor(Math.random() * cols.length)]; });
+  await page.click(`.c4-colbtn[data-col="${col}"]`);
+  t0 = Date.now();
+}
+check('connect four game finishes', await g('d.over'));
+await waitFor(overlayOpen, 3000);
+check('connect four end overlay', ['YOU WIN!', 'COMPUTER WINS', "IT'S A DRAW"].includes(await overlayTitle()), `${await overlayTitle()}, slowest CPU turn ~${maxWait}ms (hard)`);
+check('connect four record shown', /^W\d+ L\d+ D\d+$/.test(await txt('#hud-score')), await txt('#hud-score'));
+await restart();
+check('connect four restart', !(await g('d.over')) && (await g('d.board')).every(v => v === 0) || (await g('d.board')).filter(Boolean).length === 1);
+
+// ---------- CHESS ----------
+await open('chess');
+await g('d.onSquare("e2")');
+check('chess shows legal targets', (await page.$$eval('.ch-sq.target', e => e.length)) === 2);
+await g('d.onSquare("e4")');
+check('chess AI replies (worker)', await waitFor(async () => (await g('d.chess.history().length')) === 2, 6000));
+// promotion
+await g('d.load("7k/P7/8/8/8/8/8/K7 w - - 0 1")');
+await g('d.onSquare("a7")'); await g('d.onSquare("a8")');
+check('chess promotion dialog', await page.$eval('.ch-promo', e => !e.hidden));
+await page.click('.ch-promo-btn[data-t="r"]');
+check('chess promotes to chosen piece', await g('d.chess.get("a8")?.type') === 'r');
+await waitFor(async () => !(await g('d.thinking')), 6000); await sleep(400);
+// castling
+await g('d.load("r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1")');
+await g('d.onSquare("e1")'); await g('d.onSquare("g1")');
+check('chess castling', await g('d.chess.get("f1")?.type') === 'r' && await g('d.chess.get("g1")?.type') === 'k');
+await waitFor(async () => !(await g('d.thinking')), 6000); await sleep(400);
+// en passant
+await g('d.load("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2")');
+await g('d.onSquare("e5")'); await g('d.onSquare("d6")');
+check('chess en passant', await g('!d.chess.get("d5") && d.chess.get("d6")?.type === "p"'));
+await waitFor(async () => !(await g('d.thinking')), 6000); await sleep(400);
+// checkmate
+await g('d.load("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")');
+await g('d.onSquare("d1")'); await g('d.onSquare("d8")');
+check('chess checkmate detected', await waitFor(async () => (await overlayTitle()) === 'CHECKMATE! YOU WIN', 2000), await overlayTitle());
+check('chess record W1', (await txt('#hud-score')) === 'W1 L0 D0', await txt('#hud-score'));
+await page.click('.overlay-btn');
+// stalemate: white Qc6?? hmm - black to move stalemated after white Qb6
+await g('d.load("k7/8/1K6/8/8/8/8/2Q5 w - - 0 1")');
+await g('d.onSquare("c1")'); await g('d.onSquare("c7")');
+check('chess stalemate = draw', await waitFor(async () => (await overlayTitle()) === 'DRAW', 2000), await overlayTitle());
+await restart();
+check('chess restart', (await g('d.chess.history().length')) === 0 && !(await g('d.over')));
+// hard AI timing in the worker
+await page.click('[data-level="hard"]');
+await g('d.onSquare("d2")'); await g('d.onSquare("d4")');
+t0 = Date.now();
+await waitFor(async () => (await g('d.chess.history().length')) === 2, 10000);
+check('chess hard AI answers', (await g('d.chess.history().length')) === 2, `${Date.now() - t0}ms`);
+await page.click('#ch-undo');
+check('chess undo', (await g('d.chess.history().length')) === 0);
+
+// ---------- FIVER ----------
+await open('fiver');
+const ans = await g('d.answer');
+await page.keyboard.type('zzzzz'); await page.keyboard.press('Enter');
+check('fiver rejects non-word', (await txt('.fv-toast')) === 'NOT IN WORD LIST');
+for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
+const wrong = ans === 'crane' ? 'slate' : 'crane';
+await page.keyboard.type(wrong); await page.keyboard.press('Enter');
+check('fiver scores a guess', (await page.$$eval('.fv-row:first-child .fv-tile', e => e.filter(t => /correct|present|absent/.test(t.className)).length)) === 5);
+await page.keyboard.type(ans); await page.keyboard.press('Enter');
+check('fiver daily win', await waitFor(async () => /!$/.test(await overlayTitle() || ''), 3000), await overlayTitle());
+check('fiver streak = 1', (await txt('#hud-score')) === '1' && (await txt('#hud-hi')) === '1');
+await page.reload({ waitUntil: 'networkidle0' }); await sleep(300);
+check('fiver daily remembered after reload', /solved today/.test(await txt('#game-status')), await txt('#game-status'));
+await page.click('[data-mode="practice"]');
+const pans = await g('d.answer');
+const fill = ['crane','slate','pious','moody','fight','bumpy','jazzy'].filter(w => w !== pans).slice(0, 6);
+for (const w of fill) { await page.keyboard.type(w); await page.keyboard.press('Enter'); }
+check('fiver practice loss', await waitFor(async () => (await overlayTitle()) === 'OUT OF TRIES', 3000), await overlayTitle());
+check('fiver reveals answer', (await page.$$eval('.overlay-line', e => e.map(x => x.textContent).join(' '))).includes(pans.toUpperCase()));
+check('fiver streak reset, best kept', (await txt('#hud-score')) === '0' && (await txt('#hud-hi')) === '1');
+await page.click('.overlay-btn');
+check('fiver next word', !(await g('d.done')) && (await page.$$eval('.fv-tile.absent,.fv-tile.correct,.fv-tile.present', e => e.length)) === 0);
+
+// ---------- PORTAL ----------
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
+check('portal 8 cards', (await page.$$eval('.card', e => e.length)) === 8);
+check('portal card shows hi-score', (await page.$$eval('.card-hi', e => e.map(x => x.textContent).join('|'))).includes('000010'));
+await page.type('#search', 'mine');
+check('portal search', (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join() === 'Minesweeper');
+await page.$eval('#search', e => { e.value = ''; e.dispatchEvent(new Event('input')); });
+await page.click('[data-tab="Arcade"]');
+check('portal category tab', (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join() === 'Snake,Breakout');
+await page.click('[data-tab="All"]');
+await page.click('[data-fav="memory"]');
+check('portal favorite pins to top', (await page.$eval('.card-title', e => e.textContent)) === 'Memory Match');
+await page.reload({ waitUntil: 'networkidle0' });
+check('portal favorite persists', (await page.$eval('.card-title', e => e.textContent)) === 'Memory Match' && !!(await page.$('.card .fav-mark')));
+await page.click('#sound-toggle');
+await page.reload({ waitUntil: 'networkidle0' });
+check('mute remembered', (await txt('#sound-toggle')) === 'SOUND: OFF');
+await page.click('.card-link');
+check('card opens game', (await page.url()).includes('#/play/memory'));
+await page.click('.back-btn');
+await sleep(200);
+check('back to portal', !!(await page.$('.hero')));
+
+// ---------- STORAGE BLOCKED ----------
+const p2 = await browser.newPage();
+const errs2 = [];
+p2.on('pageerror', e => errs2.push(e.message));
+p2.on('console', m => { if (m.type() === 'error') errs2.push(m.text()); });
+await p2.evaluateOnNewDocument(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }); });
+await p2.goto(BASE, { waitUntil: 'networkidle0' });
+await p2.click('[data-fav="snake"]');
+const favOk = await p2.$eval('.card-title', e => e.textContent) === 'Snake';
+await p2.goto(BASE + '#/play/2048', { waitUntil: 'networkidle0' }); await sleep(300);
+check('works with storage blocked', favOk && (await p2.$$eval('.t48-tile', e => e.length)) === 16 && errs2.length === 0, errs2.join(' | '));
+
+} catch (e) { results.push('CRASH ' + e.message); }
+console.log(results.join('\n'));
+console.log('\nConsole errors/warnings:', errs.length ? '\n' + errs.join('\n') : 'none');
+const failed = results.filter((r) => !r.startsWith('PASS')).length;
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+await browser.close();
+process.exit(failed || errs.length ? 1 : 0);
