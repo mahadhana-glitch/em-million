@@ -253,6 +253,61 @@ check('grouped restart', !(await g('d.done')) && (await page.$$eval('.gr-tile', 
 let fit = await fitsPhone('grouped', '.gr-wrap');
 check('grouped fits a phone', fit.ok, fit.why);
 
+// ---------- WORDTRAIL ----------
+await open('wordtrail');
+check('wordtrail board 6x8 + clue', (await page.$$eval('.wt-cell', e => e.length)) === 48 && !!(await txt('.wt-clue-t')));
+let wp = await g('d.puzzle');
+let wnames = Object.keys(wp.words);
+const cellCenter = async (i) => page.$eval(`.wt-cell[data-i="${i}"]`, el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+const boardInView = () => page.$eval('.wt-board', el => el.scrollIntoView({ block: 'center' }));
+async function mouseTrace(path) {
+  await boardInView();
+  const pts = []; for (const i of path) pts.push(await cellCenter(i));
+  await page.mouse.move(...pts[0]); await page.mouse.down();
+  for (const p of pts.slice(1)) await page.mouse.move(p[0], p[1], { steps: 4 });
+  await page.mouse.up(); await sleep(120);
+}
+await mouseTrace(wp.words[wnames[1]]);
+check('wordtrail mouse drag finds a theme word', (await g('d.found')).includes(wnames[1]), await txt('.wt-toast'));
+for (const i of wp.words[wnames[0]]) await page.click(`.wt-cell[data-i="${i}"]`);
+await page.click(`.wt-cell[data-i="${wp.words[wnames[0]].at(-1)}"]`); await sleep(120);
+check('wordtrail tap-by-tap finds the trail word', (await g('d.found')).includes(wnames[0]) && (await page.$$eval('.wt-cell.trail', e => e.length)) === wnames[0].length);
+const junk = (await g('d.paths("junk")'))[0];
+await g(`d.trace(${JSON.stringify(junk)})`);
+check('wordtrail rejects a non-word', (await txt('.wt-toast')) === 'NOT A WORD', await txt('.wt-toast'));
+const bonusPaths = await g('d.paths("bonus", 3)');
+for (const bp of bonusPaths) await mouseTrace(bp);
+check('wordtrail 3 bonus words earn a hint', (await g('d.bonus.length')) === 3 && !(await page.$eval('.wt-hint', b => b.disabled)), `${await g('d.bonus.join()')}`);
+await page.click('.wt-hint');
+const hw = await g('d.hintWord');
+check('wordtrail hint outlines a theme word', !!hw && (await page.$$eval('.wt-cell.hint', e => e.length)) === hw.length && /Hints used: 1/.test(await txt('#game-status')));
+await page.reload({ waitUntil: 'networkidle0' }); await waitFor(() => page.evaluate(() => !!window.__emGame));
+check('wordtrail daily progress survives reload', (await g('d.found.length')) === 2 && (await g('d.hintWord')) === hw && (await g('d.bonus.length')) === 3);
+wp = await g('d.puzzle'); wnames = Object.keys(wp.words);
+for (const w of wnames) if (!(await g('d.found')).includes(w)) await g(`d.trace(${JSON.stringify(wp.words[w])})`);
+check('wordtrail win overlay', await waitFor(async () => (await overlayTitle()) === 'TRAIL COMPLETE!', 3000), await overlayTitle());
+check('wordtrail daily streak 1 + hi-score', (await txt('#hud-score')) === '1' && (await txt('#hud-hi')) === '1');
+check('wordtrail result shows hints used', (await page.$$eval('.overlay-line', e => e.map(x => x.textContent).join('|'))).includes('Hints used: 1') && (await txt('.wt-share')).includes('💡'));
+await page.click('.overlay-btn');
+check('wordtrail practice board', (await g('d.mode')) === 'practice' && (await g('d.found.length')) === 0 && !(await overlayOpen()));
+await restart();
+check('wordtrail restart', (await g('d.found.length')) === 0 && !(await g('d.done')));
+fit = await fitsPhone('wordtrail', '.wt-board');
+check('wordtrail fits a phone', fit.ok, fit.why);
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' }); await open('wordtrail');
+await page.click('[data-mode="practice"]');
+wp = await g('d.puzzle'); wnames = Object.keys(wp.words);
+{
+  await boardInView();
+  const pts = []; for (const i of wp.words[wnames[2]]) pts.push(await cellCenter(i));
+  await page.touchscreen.touchStart(...pts[0]);
+  for (const p of pts.slice(1)) { await page.touchscreen.touchMove(p[0], p[1]); await sleep(20); }
+  await page.touchscreen.touchEnd(); await sleep(150);
+}
+check('wordtrail touch drag works on a phone', (await g('d.found')).includes(wnames[2]));
+await page.setViewport({ width: 1280, height: 900 });
+
 // ---------- PORTAL ----------
 await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
 check(`portal ${games.length} cards`, (await page.$$eval('.card', e => e.length)) === games.length);

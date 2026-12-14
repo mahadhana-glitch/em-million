@@ -34,5 +34,8 @@ const BASE_PATH = process.env.BASE_PATH || './';
 export default defineConfig({
   base: BASE_PATH,
   worker: { format: 'es' },
+  // Wordtrail's bonus-word dictionary (~650 kB, ~270 kB gzipped) is one lazy
+  // chunk, fetched only on that game's page after the board is drawn.
+  build: { chunkSizeWarningLimit: 700 },
   plugins: [siteUrl()],
 });

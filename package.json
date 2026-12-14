@@ -2,14 +2,16 @@
   "name": "em-million",
   "private": true,
   "version": "1.0.0",
-  "description": "em.million. \u2014 a retro arcade browser game portal",
+  "description": "em.million. — a retro arcade browser game portal",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "playtest": "node tests/playtest.mjs",
-    "check:grouped": "node scripts/check-grouped.mjs"
+    "check:grouped": "node scripts/check-grouped.mjs",
+    "build:wordtrail": "node scripts/build-wordtrail.mjs",
+    "check:wordtrail": "node scripts/check-wordtrail.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0"

@@ -104,4 +104,13 @@ export const games = [
     highScore: true,
     scoreLabel: 'STREAK',
   },
+  {
+    id: 'wordtrail',
+    title: 'Wordtrail',
+    category: 'Word',
+    description: 'Trace the hidden theme words through a board of letters. One trail runs edge to edge.',
+    color: '#3db8ff',
+    highScore: true,
+    scoreLabel: 'STREAK',
+  },
 ];
