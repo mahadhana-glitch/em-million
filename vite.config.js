@@ -26,10 +26,13 @@ function siteUrl() {
   };
 }
 
-// base: './' keeps every asset path relative, so the built site works from
-// a domain root or a sub-folder (GitHub Pages project sites, Netlify, etc.).
+// Base path. The GitHub Pages workflow sets BASE_PATH=/em-million/ so every URL
+// matches https://<user>.github.io/em-million/. Locally it defaults to './'
+// (relative paths), which works from any folder.
+const BASE_PATH = process.env.BASE_PATH || './';
+
 export default defineConfig({
-  base: './',
+  base: BASE_PATH,
   worker: { format: 'es' },
   plugins: [siteUrl()],
 });

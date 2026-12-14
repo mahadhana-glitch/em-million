@@ -26,6 +26,14 @@ SITE_URL=https://your-domain.example npm run build
 
 Without `SITE_URL` the share tags use relative paths. That's fine for local testing, but some sites then show no preview image.
 
+### Deploying to GitHub Pages
+
+`.github/workflows/deploy.yml` builds and publishes the site on every push to `main`. It sets `SITE_URL=https://<owner>.github.io/<repo>` and `BASE_PATH=/<repo>/` from the repository itself, so nothing needs editing. In the repo on github.com, go to **Settings → Pages → Build and deployment → Source** and pick **GitHub Actions** once.
+
+To build the Pages version locally: `SITE_URL=https://you.github.io/em-million BASE_PATH=/em-million/ npm run build`.
+
+### Other hosts
+
 Upload `dist/` to any static host: GitHub Pages, Netlify, Cloudflare Pages, S3, and so on. All paths are relative (`base: './'` in `vite.config.js`) and routing uses the URL hash (`#/play/snake`), so it also works from a sub-folder and needs no server rewrites.
 
 ## Project layout
