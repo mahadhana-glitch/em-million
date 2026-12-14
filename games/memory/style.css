@@ -1,0 +1,58 @@
+.mm-info { display: flex; gap: 24px; font-family: var(--font-pixel); font-size: 11px; color: var(--c); }
+.mm-board {
+  width: min(100%, 480px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.mm-card {
+  aspect-ratio: 3 / 4;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  perspective: 600px;
+  touch-action: manipulation;
+}
+.mm-card:disabled { cursor: default; }
+.mm-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.28s steps(4);
+}
+.mm-card.up .mm-inner { transform: rotateY(180deg); }
+.mm-back, .mm-front {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--c) 70%, #000);
+}
+.mm-back {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 6px, rgba(255, 107, 240, 0.12) 6px 12px),
+    #1a1436;
+  grid-auto-flow: column;
+  gap: 10%;
+  align-content: center;
+  justify-content: center;
+}
+.mm-back i { display: block; width: 12px; height: 12px; background: var(--pink); box-shadow: 0 0 6px var(--pink); }
+.mm-back i + i { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.mm-card:hover:not(.up) .mm-back { background-color: #261d4d; }
+.mm-front { background: #0b0816; transform: rotateY(180deg); }
+.mm-front svg { width: 70%; height: auto; }
+.mm-card.done .mm-front { box-shadow: inset 0 0 0 4px var(--c), 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); }
+
+/* With reduced motion, swap faces instantly instead of rotating. */
+@media (prefers-reduced-motion: reduce) {
+  .mm-inner { transform: none !important; }
+  .mm-front { transform: none; visibility: hidden; }
+  .mm-card.up .mm-front { visibility: visible; }
+  .mm-card.up .mm-back { visibility: hidden; }
+}

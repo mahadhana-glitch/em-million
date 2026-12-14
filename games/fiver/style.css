@@ -1,0 +1,65 @@
+.fv-toast {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  white-space: nowrap;
+  padding: 8px 14px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: #0b0816;
+  background: transparent;
+  visibility: hidden;
+}
+.fv-toast.show { visibility: visible; background: #ece8ff; }
+.fv-board { display: grid; gap: 6px; }
+.fv-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.fv-tile {
+  width: clamp(40px, min(14vw, 6.4vh), 62px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-pixel);
+  font-size: clamp(18px, 5vw, 24px);
+  text-transform: uppercase;
+  color: #fff;
+  background: #0b0816;
+  box-shadow: inset 0 0 0 3px #2a2550;
+}
+.fv-tile.filled { box-shadow: inset 0 0 0 3px #7a73a6; animation: fv-pop 0.1s steps(2); }
+.fv-tile.correct { background: #24b35f; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.25), 0 0 12px rgba(61, 255, 139, 0.35); }
+.fv-tile.present { background: #d4a514; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.25), 0 0 12px rgba(255, 210, 63, 0.3); }
+.fv-tile.absent { background: #3a3550; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.25); color: #d8d3ee; }
+.fv-tile.reveal { animation: fv-flip 0.45s steps(5) both; }
+.fv-row.shake { animation: fv-shake 0.3s steps(6); }
+@keyframes fv-pop { 50% { transform: scale(1.08); } }
+@keyframes fv-flip {
+  0% { transform: scaleY(1); background: #0b0816; color: transparent; box-shadow: inset 0 0 0 3px #7a73a6; }
+  49% { transform: scaleY(0); background: #0b0816; color: transparent; box-shadow: inset 0 0 0 3px #7a73a6; }
+  50% { transform: scaleY(0); }
+  100% { transform: scaleY(1); }
+}
+@keyframes fv-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.fv-keys { display: grid; gap: 7px; width: min(100%, 560px); margin-top: 8px; user-select: none; }
+.fv-krow { display: flex; justify-content: center; gap: 5px; }
+.fv-key {
+  flex: 1 1 0;
+  max-width: 50px;
+  height: clamp(44px, 6.5vh, 56px);
+  border: 0;
+  padding: 0;
+  background: #4a4470;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fv-key.wide { flex-grow: 1.6; max-width: 80px; font-size: 9px; }
+.fv-key:active { transform: translateY(2px); }
+.fv-key.correct { background: #24b35f; }
+.fv-key.present { background: #d4a514; }
+.fv-key.absent { background: #211c38; color: #7a73a6; }

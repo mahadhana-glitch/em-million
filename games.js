@@ -1,0 +1,98 @@
+// The games list. The portal builds the homepage from this file, and the game
+// page loads /games/<id>/index.js on demand. To add a game: make the folder,
+// then add one entry here (see README.md).
+//
+// Fields
+//   id           folder name under /games, also used in the URL (#/play/<id>)
+//   title        display name
+//   category     one of `categories` below
+//   description  one short line for the card
+//   color        the game's neon color (cards, borders, glow)
+//   highScore    true if the portal should save a best score for this game
+//   scoreLabel   HUD label for the current score            (default 'SCORE')
+//   scoreOrder   'desc' = higher is better, 'asc' = lower    (default 'desc')
+//   scoreFormat  'number' or 'time' (seconds shown as m:ss)  (default 'number')
+//   scorePad     zero-pad numbers to this many digits         (default 0)
+//   variants     optional list of [key, label] pairs when a game keeps a
+//                separate best per mode (e.g. difficulty)
+
+export const categories = ['Arcade', 'Puzzle', 'Word', 'Board', 'Casual'];
+
+export const games = [
+  {
+    id: 'fiver',
+    title: 'Fiver',
+    category: 'Word',
+    description: 'Crack the hidden five-letter word in six tries. A new one every day.',
+    color: '#ffd23f',
+    highScore: true,
+    scoreLabel: 'STREAK',
+  },
+  {
+    id: 'chess',
+    title: 'Chess',
+    category: 'Board',
+    description: 'Take on the house engine. Three levels, every rule included.',
+    color: '#c792ff',
+    highScore: false,
+    scoreLabel: 'RECORD',
+  },
+  {
+    id: 'snake',
+    title: 'Snake',
+    category: 'Arcade',
+    description: 'Eat the dots, grow longer, never bite your own tail.',
+    color: '#3dff8b',
+    highScore: true,
+    scorePad: 6,
+  },
+  {
+    id: 'breakout',
+    title: 'Breakout',
+    category: 'Arcade',
+    description: 'Bounce the ball, smash every brick, keep it off the floor.',
+    color: '#ff4f8b',
+    highScore: true,
+    scorePad: 6,
+  },
+  {
+    id: '2048',
+    title: '2048',
+    category: 'Puzzle',
+    description: 'Slide and merge matching tiles until you build 2048.',
+    color: '#ff9f1c',
+    highScore: true,
+    scorePad: 6,
+  },
+  {
+    id: 'minesweeper',
+    title: 'Minesweeper',
+    category: 'Puzzle',
+    description: 'Clear the field by logic alone. Flag every hidden mine.',
+    color: '#39f3ff',
+    highScore: true,
+    scoreLabel: 'TIME',
+    scoreOrder: 'asc',
+    scoreFormat: 'time',
+    variants: [['easy', 'EASY'], ['medium', 'MED'], ['hard', 'HARD']],
+  },
+  {
+    id: 'memory',
+    title: 'Memory Match',
+    category: 'Casual',
+    description: 'Flip two cards at a time and find all eight pairs.',
+    color: '#ff6bf0',
+    highScore: true,
+    scoreLabel: 'MOVES',
+    scoreOrder: 'asc',
+  },
+  {
+    id: 'connect-four',
+    title: 'Connect Four',
+    category: 'Board',
+    description: 'Drop discs and line up four before the computer does.',
+    color: '#5b8cff',
+    highScore: false,
+    scoreLabel: 'RECORD',
+  },
+];

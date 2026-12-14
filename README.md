@@ -1,0 +1,131 @@
+# em.million.
+
+A retro arcade game portal that runs in the browser. It's plain HTML, CSS and JavaScript (ES modules), built with [Vite](https://vite.dev).
+
+**Wave 1 games:** Fiver (daily five-letter word game), Chess, Snake, Breakout, 2048, Minesweeper, Memory Match, Connect Four.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # local dev server with hot reload (http://localhost:5173)
+```
+
+## Build it
+
+```bash
+npm run build      # writes a static site to dist/
+npm run preview    # serves dist/ locally to check the build
+```
+
+Upload `dist/` to any static host: GitHub Pages, Netlify, Cloudflare Pages, S3, and so on. All paths are relative (`base: './'` in `vite.config.js`) and routing uses the URL hash (`#/play/snake`), so it also works from a sub-folder and needs no server rewrites.
+
+## Project layout
+
+```
+index.html          page shell (header, logo, sound toggle)
+games.js            THE games list: the homepage is built from this
+src/
+  main.js           hash router (#/ = portal, #/play/<id> = game)
+  portal.js         homepage: text-flower hero (featured game + PLAY), search, tabs, favorites
+  text-flower.js    the animated flower-of-letters canvas behind the hero
+  gamepage.js       shared game page: HUD, hi-score, restart, how-to-play, overlay
+  registry.js       finds each game's code and preview art by folder name
+  storage.js        localStorage (always wrapped in try/catch) + favorites + scores
+  sound.js          8-bit sound effects made with the Web Audio API
+  pixel.js          pixel-art helpers (text rows -> SVG)
+  styles.css        the arcade look
+games/<id>/
+  index.js          the game (loaded only when someone opens it)
+  preview.js        16x12 pixel art for the game's card
+  style.css         optional, imported by index.js
+```
+
+## Add a new game
+
+1. **Make a folder** `games/<id>/` (for example `games/tic-tac-toe/`).
+
+2. **Write `games/<id>/index.js`.** It exports an object with `howTo` and `mount`:
+
+   ```js
+   import './style.css'; // optional
+
+   export default {
+     howTo: ['Click a square to place your mark.', 'Three in a row wins.'],
+     mount(stage, api) {
+       stage.innerHTML = `<div class="my-board">...</div>`;
+       let score = 0;
+
+       function reset() { score = 0; api.setScore(0); api.setStatus('Your turn'); }
+       function gameOver() {
+         const { isNew } = api.submitScore(score);         // saves the hi-score if it's a new best
+         api.sfx('lose');
+         api.overlay({ title: 'GAME OVER', lines: [`Score: ${score}`],
+                       extra: isNew ? '<p class="new-hi">NEW HI-SCORE!</p>' : '' });
+       }
+
+       reset();
+       return {
+         restart: reset,                                   // the RESTART and PLAY AGAIN buttons call this
+         destroy() { /* remove window listeners, stop timers and animation frames */ },
+       };
+     },
+   };
+   ```
+
+   What `api` gives you:
+
+   | | |
+   |---|---|
+   | `api.setScore(n or text)` | update the score box in the HUD |
+   | `api.submitScore(n, variant?)` | save the score if it beats the best; returns `{ best, isNew }` |
+   | `api.setVariant(key)` / `api.getBest()` | for games with a separate best per mode (see Minesweeper) |
+   | `api.setStatus(text)` | the one-line message under the HUD |
+   | `api.overlay({ title, lines, button, onButton, extra })` / `api.hideOverlay()` | end-of-game screen |
+   | `api.sfx(name)` | `click move flip blip eat hit brick score coin error boom lose win drop` |
+   | `api.store.get(key, fallback)` / `api.store.set(key, value)` | saved settings, scoped to your game |
+   | `api.game` | this game's entry from `games.js` (color, title, ...) |
+
+3. **Optional: add `games/<id>/preview.js`** for the card art. `c` stands for the game's color:
+
+   ```js
+   export default {
+     palette: { w: '#ffffff' },
+     pixels: [ '................', '..cc..ww..cc....', /* 12 rows of 16 */ ],
+   };
+   ```
+
+4. **Add one entry to `games.js`:**
+
+   ```js
+   { id: 'tic-tac-toe', title: 'Tic-tac-toe', category: 'Board',
+     description: 'Three in a row beats the computer.', color: '#ff6bf0',
+     highScore: false, scoreLabel: 'RECORD' },
+   ```
+
+   The comment at the top of `games.js` lists every field (`scoreOrder: 'asc'` for "lower is better", `scoreFormat: 'time'`, `scorePad`, `variants`).
+
+That's it. The homepage, search, tabs, favorites, hi-score display and game page all pick up the new game automatically.
+
+### Tips
+
+- Remove anything you add to `window` or `document` in `destroy()`. The page is a single-page app, so leftover listeners keep running.
+- Canvas games: use the shared `game-canvas` class and give phones a way to play. The `.dpad` markup in `games/snake` shows up only on touch screens.
+- Use the CSS variable `--c` (the game's color) instead of hard-coding it.
+- In dev mode the running game object is available as `window.__emGame`, which helps with debugging.
+
+## The homepage hero
+
+The flower behind the hero is drawn on canvas from repeating text (`src/text-flower.js`). Its settings are in the `FLOWER` object at the top of `src/portal.js`: word (`'em.million.'`), petal and leaf colours, cell size, bloom duration, petal count and position. Every option is documented in the `SETTINGS` block at the top of `text-flower.js`.
+
+- The canvas is decorative (`aria-hidden="true"`). The logo, tagline, featured game and PLAY button are real HTML on top of it (`z-index: 1`, with a dark fade behind the text side).
+- The bloom plays on the first homepage visit. Returning from a game shows it already open.
+- It is capped at 30 fps, pauses when the tab is hidden or the hero is scrolled away, uses bigger cells and fewer petals on phones, and shows one still, fully bloomed frame when reduced motion is on.
+
+## Notes
+
+- **Saved data** (hi-scores, favorites, mute, daily Fiver progress) lives in `localStorage` under keys starting with `em.million.`. If storage is blocked, everything still works for the current visit.
+- **Reduced motion:** all CSS animations and transitions are turned off when the system asks for reduced motion.
+- **Fiver words** are in `games/fiver/words.js`: 858 hand-picked answers (in a fixed shuffled order, so the daily word is the same for everyone) and about 13k accepted guesses built from a public-domain dictionary.
+- **Chess:** chess.js (BSD-2-Clause) handles the rules. The computer player is our own engine (`games/chess/engine.js`, alpha-beta search with its own fast move generator, verified with perft) and runs in a Web Worker so the page never freezes.
+- All game art is original pixel art drawn in code. There are no image files.

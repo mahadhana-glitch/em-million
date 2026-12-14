@@ -1,0 +1,41 @@
+.t48-board {
+  --gap: 10px;
+  width: min(100%, 440px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: var(--gap);
+  padding: var(--gap);
+  background: #120e24;
+  outline: 4px solid color-mix(in srgb, var(--c) 55%, #000);
+  touch-action: none;
+  user-select: none;
+}
+.t48-board:focus-visible { outline-color: var(--cyan); }
+.t48-tile {
+  display: grid;
+  place-items: center;
+  background: #1d1838;
+  font-family: var(--font-pixel);
+  font-size: clamp(14px, 4.4vw, 26px);
+  color: #0b0816;
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.28), inset 0 4px 0 rgba(255, 255, 255, 0.22);
+}
+.t48-tile:not([class*='v']) { box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.3); }
+.t48-tile.v2 { background: #d9d2ff; }
+.t48-tile.v4 { background: #b7a8ff; }
+.t48-tile.v8 { background: #ffb14a; }
+.t48-tile.v16 { background: #ff9f1c; }
+.t48-tile.v32 { background: #ff6b4a; }
+.t48-tile.v64 { background: #ff3f5b; color: #fff; }
+.t48-tile.v128 { background: #ffd23f; font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 14px #ffd23f, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
+.t48-tile.v256 { background: #e8ff3f; font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 16px #e8ff3f, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
+.t48-tile.v512 { background: #3dff8b; font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 18px #3dff8b, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
+.t48-tile.v1024 { background: #39f3ff; font-size: clamp(10px, 3vw, 18px); box-shadow: 0 0 20px #39f3ff, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
+.t48-tile.v2048 { background: #ff4fd8; color: #fff; font-size: clamp(10px, 3vw, 18px); box-shadow: 0 0 26px #ff4fd8, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
+.t48-tile.vbig { background: #fff; font-size: clamp(9px, 2.4vw, 15px); box-shadow: 0 0 26px #fff; }
+.t48-tile.new { animation: t48-pop 0.16s steps(3); }
+.t48-tile.merged { animation: t48-merge 0.16s steps(3); }
+@keyframes t48-pop { from { transform: scale(0.3); } }
+@keyframes t48-merge { 50% { transform: scale(1.14); } }
