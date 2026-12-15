@@ -1,4 +1,4 @@
-// Oddball: name something nobody else thought of. Seven daily prompts
+// Oddball: name something nobody else thought of. Five daily prompts
 // (the same for everyone), 30 seconds each; the fewer players who gave
 // your answer, the higher it climbs on the radar, from Basic to Unheard of.
 // Rarity comes from real answers, started from an estimate for early
@@ -20,11 +20,12 @@ export default crowdGame({
     'Each prompt asks you to name something. Give a real answer that hardly anyone else would think of, then press Enter.',
     `The fewer players who said it, the higher it climbs: ${LEVELS.map((l) => `${l.label} ${l.points}`).join(', ')}.`,
     'Only answers on the prompt\'s list count. If you get NOT ON THE LIST, try another before the 30 seconds run out.',
-    'The daily prompts are the same for everyone. Rarity comes from everyone\'s answers, so scores can shift as more people play.',
+    'The daily prompts are the same for everyone, and a prompt doesn\'t come back as a daily for at least two months. Rarity comes from everyone\'s answers, so scores can shift as more people play.',
+    'Practice deals random prompts that aren\'t coming up as dailies soon, so it never spoils one.',
   ],
   modes: [
-    { key: 'daily', label: 'DAILY', daily: true, slice: 'odd', count: 7, seconds: 30, fields: one },
-    { key: 'practice', label: 'PRACTICE', daily: false, count: 7, seconds: 30, fields: one },
+    { key: 'daily', label: 'DAILY', daily: true, slice: 'odd', count: 5, seconds: 30, fields: one },
+    { key: 'practice', label: 'PRACTICE', daily: false, count: 5, seconds: 30, fields: one },
   ],
   score(prompt, answers, counts) {
     return oddScore(prompt, answers.answer, counts.rare);

@@ -1,4 +1,4 @@
-// Same Brain: name the answer most people would give. Ten daily prompts
+// Same Brain: name the answer most people would give. Six daily prompts
 // (the same for everyone), 30 seconds each; the more popular your answer
 // on that prompt's board, the more points, and later prompts are worth
 // more. Split Mind is the daily twist: one common AND one rare answer.
@@ -35,12 +35,13 @@ export default crowdGame({
     'Points depend on where your answer sits on the board: #1 100, top 3 70, top 5 50, top 10 30, anything else on the list 10. Each prompt is worth a bit more than the last.',
     'If an answer gets NOT ON THE LIST, try another before the 30 seconds run out.',
     'Split Mind: give one common answer (scored like Same Brain) and one rare answer (scored by how few players said it).',
-    'The daily prompts are the same for everyone; the boards follow real answers as people play.',
+    'The daily prompts are the same for everyone, and a prompt doesn\'t come back as a daily for at least two months. The boards follow real answers as people play.',
+    'Practice deals random prompts that aren\'t coming up as dailies soon, so it never spoils one.',
   ],
   modes: [
-    { key: 'daily', label: 'DAILY', daily: true, slice: 'same', count: 10, seconds: 30, fields: one },
-    { key: 'split', label: 'SPLIT MIND', daily: true, slice: 'split', count: 5, seconds: 45, fields: [{ key: 'common', label: 'COMMON ANSWER', kind: 'common' }, { key: 'rare', label: 'RARE ANSWER', kind: 'rare' }] },
-    { key: 'practice', label: 'PRACTICE', daily: false, count: 10, seconds: 30, fields: one },
+    { key: 'daily', label: 'DAILY', daily: true, slice: 'same', count: 6, seconds: 30, fields: one },
+    { key: 'split', label: 'SPLIT MIND', daily: true, slice: 'split', count: 3, seconds: 45, fields: [{ key: 'common', label: 'COMMON ANSWER', kind: 'common' }, { key: 'rare', label: 'RARE ANSWER', kind: 'rare' }] },
+    { key: 'practice', label: 'PRACTICE', daily: false, count: 6, seconds: 30, fields: one },
   ],
   multiplier,
   score(prompt, answers, counts, i, mode) {

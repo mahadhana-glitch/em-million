@@ -754,9 +754,9 @@ await page.setViewport({ width: 1280, height: 900 });
   const today = dayNumber();
   const want = dailyIds(today);
   await open('same-brain');
-  check("same brain daily is today's 10 prompts", JSON.stringify(await g('d.state.ids')) === JSON.stringify(want.same) && (await txt('.cw-intro .cw-big')) === `DAILY #${today + 1}`, await txt('.cw-intro .cw-big'));
+  check(`same brain daily is today's ${want.same.length} prompts`, JSON.stringify(await g('d.state.ids')) === JSON.stringify(want.same) && (await txt('.cw-intro .cw-big')) === `DAILY #${today + 1}`, await txt('.cw-intro .cw-big'));
   await g('d.setMode("split")');
-  check("split mind daily is today's 5 prompts", JSON.stringify(await g('d.state.ids')) === JSON.stringify(want.split));
+  check(`split mind daily is today's ${want.split.length} prompts`, JSON.stringify(await g('d.state.ids')) === JSON.stringify(want.split));
   await g('d.start()');
   const sp0 = BY_ID.get(want.split[0]);
   await g(`d.type(${JSON.stringify(sp0.top[0])}, 'common')`);
@@ -764,7 +764,9 @@ await page.setViewport({ width: 1280, height: 900 });
   check('split mind: two boxes, and the rare answer must differ', (await page.$$eval('.cw-field', (e) => e.length)) === 2 && same.why === 'same answer' && (await txt('[data-field="rare"] .cw-say')) === 'ALREADY USED. PICK ANOTHER.');
   await g('d.setMode("practice")');
   const pr = await g('d.state.ids');
-  check('practice never uses a daily prompt', pr.length === 10 && !pr.some((id) => [...want.same, ...want.odd, ...want.split].includes(id)));
+  const soon = new Set();
+  for (let d = today; d < today + 60; d++) for (const id of Object.values(dailyIds(d)).flat()) soon.add(id);
+  check('practice deals 6 prompts, none due as a daily in the next 60 days', pr.length === 6 && !pr.some((id) => soon.has(id)), pr.join(' '));
   await page.click('.cw-start');
   const p0 = BY_ID.get(pr[0]);
   check('prompt shows with a 30 s timer and x1.0', (await txt('.cw-prompt')) === p0.text && (await txt('.cw-meta')).includes('x1.0'));
@@ -778,7 +780,7 @@ await page.setViewport({ width: 1280, height: 900 });
   check('a locked answer moves to the next prompt (x1.1)', (await g('d.state.i')) === 1 && (await txt('.cw-meta')).includes('x1.1'));
   await g('d.expire()');
   check('time running out moves on with no answer', (await g('d.state.i')) === 2 && !(await g('d.state.answers[1].answer')));
-  for (let i = 2; i < 10; i++) {
+  for (let i = 2; i < pr.length; i++) {
     const p = BY_ID.get(pr[i]);
     await g(`d.type(${JSON.stringify(i % 2 ? p.top[3] : p.answers.at(-1))})`);
     await waitFor(async () => (await g('d.state.i')) > i || (await g('d.state.phase')) === 'done', 3000);
@@ -797,10 +799,11 @@ await page.setViewport({ width: 1280, height: 900 });
   fit = await fitsPhone('same-brain', '.cw-card');
   check('same brain fits a phone', fit.ok, fit.why);
   await open('oddball');
-  check("oddball daily is today's 7 prompts", JSON.stringify(await g('d.state.ids')) === JSON.stringify(want.odd));
+  check(`oddball daily is today's ${want.odd.length} prompts`, JSON.stringify(await g('d.state.ids')) === JSON.stringify(want.odd));
   await g('d.setMode("practice")'); await g('d.start()');
   const op = await g('d.state.ids');
-  for (let i = 0; i < 7; i++) {
+  check('oddball practice deals 5 prompts, none due as a daily soon', op.length === 5 && !op.some((id) => soon.has(id)), op.join(' '));
+  for (let i = 0; i < op.length; i++) {
     const p = BY_ID.get(op[i]);
     await g(`d.type(${JSON.stringify(i ? p.answers.at(-1) : p.top[0])})`);
     await waitFor(async () => (await g('d.state.i')) > i || (await g('d.state.phase')) === 'done', 3000);
@@ -1003,15 +1006,15 @@ if (ENV.VITE_SUPABASE_URL && ENV.VITE_SUPABASE_KEY) {
       }
       await until(async () => !(await gd(p, 'd.busy')) && !!(await p.$('.cw-results')), 20000);
     };
-    await playTest(A, 'oddball', 'daily', Array.from({ length: 7 }, (_, i) => ({ answer: ['zulu', 'alpha', 'yankee', 'xray', 'bravo', 'kilo', 'lima'][i] })));
+    await playTest(A, 'oddball', 'daily', Array.from({ length: 5 }, (_, i) => ({ answer: ['zulu', 'alpha', 'yankee', 'xray', 'bravo'][i] })));
     check('online: oddball daily answers are sent', (await gd(A, 'd.state.sent')) === 'ok' && !(await gd(A, 'd.state.estimated')), String(await gd(A, 'd.state.sent')));
     check('online: oddball scores from real counts', Number.isFinite(await gd(A, 'd.state.total')) && /OTHER PLAYER/.test(await txtOf(A, '.cw-src')), await txtOf(A, '.cw-src'));
     await openOn(A, 'oddball'); await gd(A, 'd.useTest()');
     check('online: a finished daily shows its results again on return', (await gd(A, 'd.state.phase')) === 'done' && await until(async () => !!(await A.$('.cw-results'))));
-    await playTest(A, 'same-brain', 'split', Array.from({ length: 5 }, () => ({ common: 'alpha', rare: 'zulu' })));
+    await playTest(A, 'same-brain', 'split', Array.from({ length: 3 }, () => ({ common: 'alpha', rare: 'zulu' })));
     const sp = await gd(A, 'd.results');
     check('online: split mind scores a common and a rare answer', (await gd(A, 'd.state.sent')) === 'ok' && sp.every((r) => r.result.parts.common.tier && r.result.parts.rare.level), JSON.stringify(sp[0]?.result?.parts?.rare?.level));
-    check('online: split mind share has 2 columns per prompt', /\n([█· ]{14}\n){6}http/.test(await gd(A, 'd.shareText()')), await gd(A, 'd.shareText()'));
+    check('online: split mind share has 2 columns per prompt', /\n([█· ]{8}\n){6}http/.test(await gd(A, 'd.shareText()')), await gd(A, 'd.shareText()'));
     await gd(A, 'd.setMode("split")');
   }
 
@@ -1036,11 +1039,11 @@ if (ENV.VITE_SUPABASE_URL && ENV.VITE_SUPABASE_KEY) {
       await until(async () => !(await gd(O, 'd.busy')) && !!(await O.$('.cw-results')), 30000);
     };
     await playOff('same-brain', 'daily', 'alpha');
-    check('offline: same brain still scores from the estimates', (await gd(O, 'd.state.total')) === [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9].reduce((t, m) => t + Math.round(100 * m), 0) && (await gd(O, 'd.state.estimated')) && (await txtOf(O, '#game-status')) === 'Estimates (offline)', `${await gd(O, 'd.state.total')} ${await txtOf(O, '#game-status')}`);
+    check('offline: same brain still scores from the estimates', (await gd(O, 'd.state.total')) === [1, 1.1, 1.2, 1.3, 1.4, 1.5].reduce((t, m) => t + Math.round(100 * m), 0) && (await gd(O, 'd.state.estimated')) && (await txtOf(O, '#game-status')) === 'Estimates (offline)', `${await gd(O, 'd.state.total')} ${await txtOf(O, '#game-status')}`);
     await playOff('oddball', 'daily', 'zulu');
     check('offline: oddball says scores will update later', (await txtOf(O, '.cw-wait')) === 'SCORES WILL UPDATE LATER' && (await gd(O, 'd.state.total')) == null && (await txtOf(O, '#hud-score')) === '0' && /SCORE: WAITING/.test(await txtOf(O, '.cw-detail')), await txtOf(O, '.cw-detail'));
     const queued = await O.evaluate(() => JSON.parse(localStorage.getItem('em.million.crowd.pending') || '[]'));
-    check('offline: answers are kept in this browser', queued.filter((q) => q.game === 'oddball').length === 7 && queued.filter((q) => q.game === 'same-brain').length === 10, `${queued.length} waiting`);
+    check('offline: answers are kept in this browser', queued.filter((q) => q.game === 'oddball').length === 5 && queued.filter((q) => q.game === 'same-brain').length === 6, `${queued.length} waiting`);
     blocked = false;
     await openOn(O, 'oddball'); await gd(O, 'd.useTest()');
     await until(async () => !(await gd(O, 'd.busy')) && Number.isFinite(await gd(O, 'd.state.total')), 30000);
