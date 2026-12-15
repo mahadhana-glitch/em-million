@@ -14,7 +14,8 @@
     "check:wordtrail": "node scripts/check-wordtrail.mjs",
     "build:sudoku": "node scripts/build-sudoku.mjs",
     "check:sudoku": "node scripts/check-sudoku.mjs",
-    "check:online": "node scripts/check-online.mjs"
+    "check:online": "node scripts/check-online.mjs",
+    "livetest": "node tests/livetest.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
