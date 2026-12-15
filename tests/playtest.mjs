@@ -8,7 +8,8 @@
 // Needs the dev server: games expose test hooks (window.__emGame) only in dev.
 // Uses your installed Chrome; set CHROME_PATH if it lives somewhere else.
 import puppeteer from 'puppeteer-core';
-import { games } from '../games.js';
+import { games, categories } from '../games.js';
+import { PUZZLES as SUDOKU } from '../games/sudoku/puzzles.js';
 const BASE = process.argv[2] || 'http://localhost:5173/';
 const CHROME = process.env.CHROME_PATH || {
   darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -463,21 +464,306 @@ await page.click('.overlay-btn');
 fit = await fitsPhone('reaction', '.rx-pad');
 check('reaction fits a phone', fit.ok, fit.why);
 
+// ---------- SOLITAIRE ----------
+await open('solitaire');
+check('solitaire deals 52 cards (28 + 24 in the deck)', (await page.$$eval('.so-board .cd', e => e.length)) === 52 && (await g('d.state.stock.length')) === 24 && (await txt('#hud-hi-label')) === 'HI DRAW 1', await txt('#hud-hi-label'));
+await page.click('[data-draw="1"]');
+await page.click('.so-stock');
+check('solitaire tap deck draws 1', (await g('d.state.waste.length')) === 1 && (await g('d.moves')) === 1 && (await txt('#game-status')) === 'Moves: 1');
+await page.click('.so-undo');
+check('solitaire undo', (await g('d.state.waste.length')) === 0 && (await g('d.state.stock.length')) === 24 && (await g('d.moves')) === 0);
+// find a deal with a tableau-to-tableau move, then make it with a real mouse drag
+const findSeed = `(() => { for (let seed = 1; seed < 500; seed++) { d.newGame(seed); const t = d.state.tab;
+  for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { if (a === b) continue; const x = t[a][t[a].length - 1], y = t[b][t[b].length - 1];
+    if (y.rank === x.rank + 1 && ((x.suit === 'H' || x.suit === 'D') !== (y.suit === 'H' || y.suit === 'D')) && x.rank !== 1) return { seed, from: a, to: b, id: x.id, target: y.id }; } } })()`;
+async function dragCard(useTouch) {
+  const mv = await g(findSeed);
+  await sleep(250);
+  const pos = await page.evaluate((mv) => {
+    const cards = [...document.querySelectorAll('.so-board .cd')];
+    const at = (pile, last) => { const els = cards.filter(e => e.dataset.pile === pile); return els.sort((p, q) => q.dataset.i - p.dataset.i)[0]; };
+    const a = at('t' + mv.from), b = at('t' + mv.to);
+    a.scrollIntoView({ block: 'center' });
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    return [ra.left + ra.width / 2, ra.top + ra.height * 0.7, rb.left + rb.width / 2, rb.top + rb.height * 0.5];
+  }, mv);
+  if (useTouch) {
+    await page.touchscreen.touchStart(pos[0], pos[1]);
+    for (let k = 1; k <= 6; k++) await page.touchscreen.touchMove(pos[0] + (pos[2] - pos[0]) * k / 6, pos[1] + (pos[3] - pos[1]) * k / 6);
+    await page.touchscreen.touchEnd();
+  } else {
+    await page.mouse.move(pos[0], pos[1]); await page.mouse.down();
+    for (let k = 1; k <= 6; k++) await page.mouse.move(pos[0] + (pos[2] - pos[0]) * k / 6, pos[1] + (pos[3] - pos[1]) * k / 6);
+    await page.mouse.up();
+  }
+  await sleep(100);
+  return { mv, ok: await g(`(() => { const t = d.state.tab[${mv.to}]; return t.some(c => c.id === '${mv.id}') && d.moves === 1; })()`) };
+}
+let dr = await dragCard(false);
+check('solitaire mouse drag moves a card onto a column', dr.ok, JSON.stringify(dr.mv));
+await page.click('.so-undo');
+await sleep(300); // let the card glide back
+{
+  // tap the same card: it should jump to the same column by itself
+  const top = await page.evaluate((from) => { const els = [...document.querySelectorAll('.so-board .cd')].filter(e => e.dataset.pile === 't' + from); const e = els.sort((p, q) => q.dataset.i - p.dataset.i)[0]; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.7]; }, dr.mv.from);
+  await page.mouse.click(top[0], top[1]);
+  await sleep(100);
+  check('solitaire tap sends a card to a legal place', await g(`d.state.tab.some((p, i) => i !== ${dr.mv.from} && p.some(c => c.id === '${dr.mv.id}'))`));
+}
+// a refused drop slides the card back and changes nothing
+{
+  const before = JSON.stringify(await g('d.state.tab.map(p => p.length)'));
+  const pos = await page.evaluate(() => { const e = [...document.querySelectorAll('.so-board .cd')].find(c => c.dataset.pile === 't0' && c.dataset.up === 'true'); const r = e.getBoundingClientRect(); return [r.left + 10, r.top + 10]; });
+  await page.mouse.move(pos[0], pos[1]); await page.mouse.down(); await page.mouse.move(pos[0] + 30, pos[1] - 400, { steps: 5 }); await page.mouse.up();
+  await sleep(250);
+  check('solitaire illegal drop is refused', JSON.stringify(await g('d.state.tab.map(p => p.length)')) === before);
+}
+await g('d.nearlyWin()');
+await sleep(100);
+await page.click('.so-board .cd[data-pile="waste"]:last-of-type').catch(() => {});
+await g('(() => { if (!d.finished) d.smartMove("waste", d.state.waste.length - 1); })()');
+check('solitaire win overlay', await waitFor(async () => (await overlayTitle()) === 'YOU WIN!', 4000), await overlayTitle());
+check('solitaire best time + fewest moves saved', /^\d+:\d\d$/.test(await txt('#hud-hi') || '') && /FEWEST MOVES \d+/.test(await txt('.so-best')), `${await txt('#hud-hi')} | ${await txt('.so-best')}`);
+await page.click('.overlay-btn');
+check('solitaire new deal after win', (await page.$$eval('.so-board .cd', e => e.length)) === 52 && (await g('d.moves')) === 0 && !(await g('d.finished')));
+await page.click('[data-draw="3"]');
+await page.click('.so-stock');
+check('solitaire draw 3 turns three cards', (await g('d.state.waste.length')) === 3 && (await txt('#hud-hi-label')) === 'HI DRAW 3');
+await g('(() => { for (let i = 0; i < 8; i++) d.drawCard(); })()');
+check('solitaire empty deck turns the pile over', (await g('d.state.stock.length')) === 24 && (await g('d.state.waste.length')) === 0, `${await g('d.state.stock.length')} / ${await g('d.state.waste.length')}`);
+await page.click('[data-draw="1"]');
+await restart();
+check('solitaire restart', (await g('d.moves')) === 0 && (await g('d.state.stock.length')) === 24);
+fit = await fitsPhone('solitaire', '.so-board');
+check('solitaire fits a phone', fit.ok, fit.why);
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' }); await open('solitaire');
+dr = await dragCard(true);
+check('solitaire touch drag works on a phone', dr.ok, JSON.stringify(dr.mv));
+await page.setViewport({ width: 1280, height: 900 });
+
+// ---------- STACKFALL ----------
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
+await open('stackfall');
+check('stackfall waits for a key', (await g('d.state')) === 'ready');
+await page.keyboard.press('ArrowLeft');
+check('stackfall starts on a key', (await g('d.state')) === 'running');
+{
+  const p0 = await g('d.piece');
+  await page.keyboard.press('ArrowUp');
+  const p1 = await g('d.piece');
+  check('stackfall Up turns the piece', p0.type === 'O' || p1.rot === (p0.rot + 1) % 4, `${p0.type} ${p0.rot}->${p1.rot}`);
+  const s0 = await g('d.score');
+  await page.keyboard.press('Space');
+  check('stackfall Space drops instantly and scores 2 a row', (await g('d.score')) > s0 && (await g('d.well')).some(r => r.includes('1')));
+}
+await g('d.setPiece("T")');
+await page.keyboard.press('KeyC');
+check('stackfall hold', (await g('d.held')) === 'T');
+const heldPiece = await g('d.piece.type');
+await page.keyboard.press('KeyC');
+check('stackfall hold only once per piece', (await g('d.held')) === 'T' && (await g('d.piece.type')) === heldPiece);
+check('stackfall next preview shows 3', (await g('d.next')).length === 3);
+await g('d.setPiece("I", 1, -2, 0)');
+await page.keyboard.press('ArrowUp');
+check('stackfall wall kick off the left wall', (await g('d.piece.rot')) === 2 && (await g('d.piece.x')) >= -1, JSON.stringify(await g('d.piece')));
+{
+  await g('d.fillRows(4, 0)'); await g('d.setPiece("I", 1, -2, 0)');
+  const s0 = await g('d.score');
+  await page.keyboard.press('Space');
+  check('stackfall clears 4 rows at once (800 x level)', (await g('d.lines')) === 4 && (await g('d.score')) - s0 >= 800 && (await g('d.well')).slice(-4).every(r => r === '0000000000'), `${await g('d.lines')} rows, +${(await g('d.score')) - s0}`);
+  await g('d.setLines(9)'); await g('d.fillRows(1, 0)'); await g('d.setPiece("I", 1, -2, 0)');
+  const grav1 = await g('d.gravity(1)');
+  await page.keyboard.press('Space');
+  check('stackfall level goes up every 10 rows and falls faster', (await g('d.level')) === 2 && (await g('d.gravity(2)')) < grav1 && (await txt('#game-status')) === 'Level 2 · 10 rows', await txt('#game-status'));
+}
+await g('d.topOut()');
+await page.keyboard.press('Space');
+check('stackfall game over when the stack reaches the top', await waitFor(async () => (await overlayTitle()) === 'GAME OVER', 2000), await overlayTitle());
+check('stackfall hi-score saved', Number(await txt('#hud-hi')) > 0 && (await txt('#hud-hi')) === (await txt('#hud-score')), await txt('#hud-hi'));
+await page.click('.overlay-btn');
+check('stackfall restart', (await g('d.state')) === 'ready' && (await g('d.score')) === 0 && (await g('d.lines')) === 0);
+fit = await fitsPhone('stackfall', '.sf-wrap');
+check('stackfall fits a phone', fit.ok, fit.why);
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' }); await open('stackfall');
+{
+  const vis = await page.$eval('.sf-touch', e => getComputedStyle(e).display);
+  const x0 = await g('d.piece.x');
+  await page.$eval('.sf-touch', e => e.scrollIntoView({ block: 'center' }));
+  await page.tap('.sf-touch [data-k="right"]');
+  await sleep(150);
+  const x1 = await g('d.piece.x');
+  await page.tap('.sf-touch [data-k="hard"]');
+  await page.tap('.sf-touch [data-k="hard"]');
+  check('stackfall touch buttons move and drop on a phone', vis === 'grid' && x1 > x0 && (await g('d.score')) > 0, `${vis} x ${x0}->${x1} score ${await g('d.score')}`);
+  const r = await page.$eval('canvas', e => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * 0.3, b.width]; });
+  const p0 = await g('d.piece');
+  await page.touchscreen.tap(r[0], r[1]);
+  await sleep(80);
+  const p1 = await g('d.piece');
+  check('stackfall tap on the well turns', p0.type === 'O' || p1.rot !== p0.rot, `${p0.type} ${p0.rot}->${p1.rot}`);
+}
+await page.setViewport({ width: 1280, height: 900 });
+
+// ---------- CHECKERS ----------
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
+await open('checkers');
+await page.click('[data-mode="two"]');
+check('checkers 2 players: 7 opening moves', (await g('d.moves.length')) === 7 && (await txt('#game-status')) === "Pink's move" && (await txt('#hud-score')) === 'P:0 C:0 D:0');
+{
+  const m = await g('d.moves[0]');
+  await page.click(`.ck-sq[data-i="${m.from}"]`);
+  check('checkers tap shows where a piece can go', (await page.$$eval('.ck-sq.target', e => e.length)) >= 1);
+  await page.click(`.ck-sq[data-i="${m.path[0]}"]`);
+  check('checkers tap moves the piece, turn passes', (await g('d.turn')) === -1 && (await g('d.board'))[m.path[0]] === 1 && (await txt('#game-status')) === "Cyan's move");
+}
+const B = (o) => { const b = Array(64).fill(0); for (const [k, v] of Object.entries(o)) b[k] = v; return b; };
+await g(`d.setBoard(${JSON.stringify(B({ 46: 1, 40: 1, 37: -1, 1: -1 }))}, 1)`);
+check('checkers capture is forced', (await g('d.moves')).every(m => m.caps.length) && (await txt('#game-status')).includes('must jump'));
+await page.click('.ck-sq[data-i="40"]').catch(() => {});
+check('checkers non-jumping piece cannot move', (await g('d.board'))[40] === 1 && (await g('d.turn')) === 1);
+await g(`d.setBoard(${JSON.stringify(B({ 40: 1, 33: -1, 19: -1, 7: -1 }))}, 1)`);
+await page.click('.ck-sq[data-i="40"]'); await page.click('.ck-sq[data-i="26"]');
+check('checkers multi-jump waits for the next hop', (await g('d.turn')) === 1 && (await txt('#game-status')) === 'Keep jumping!');
+await page.click('.ck-sq[data-i="12"]');
+{ const b = await g('d.board'); check('checkers double jump takes both pieces', b[33] === 0 && b[19] === 0 && b[12] === 1 && (await g('d.turn')) === -1); }
+await g(`d.setBoard(${JSON.stringify(B({ 10: 1, 17: -1 }))}, 1)`);
+await page.click('.ck-sq[data-i="10"]'); await page.click('.ck-sq[data-i="1"]');
+check('checkers man crowned on the far row', (await g('d.board'))[1] === 2);
+await g(`d.setBoard(${JSON.stringify(B({ 46: 1, 37: -1 }))}, 1)`);
+await page.click('.ck-sq[data-i="46"]'); await page.click('.ck-sq[data-i="28"]');
+check('checkers taking the last piece wins', await waitFor(async () => (await overlayTitle()) === 'PINK WINS!', 2000) && (await txt('#hud-score')) === 'P:1 C:0 D:0', await overlayTitle());
+await page.click('.overlay-btn');
+await g('d.setQuiet(79)'); await g('d.playFirst()');
+check('checkers 40-move draw rule', await waitFor(async () => (await overlayTitle()) === "IT'S A DRAW", 2000), await overlayTitle());
+await page.click('.overlay-btn');
+await page.click('[data-mode="hard"]');
+await g('d.setDelay(0)');
+if ((await g('d.turn')) === -1) await waitFor(async () => (await g('d.turn')) === 1, 4000);
+{
+  const m = await g('d.moves[0]');
+  await page.click(`.ck-sq[data-i="${m.from}"]`); await page.click(`.ck-sq[data-i="${m.path[0]}"]`);
+  check('checkers hard computer answers', await waitFor(async () => (await g('d.turn')) === 1 && (await g('d.moves.length')) > 0, 4000) && /^W\d+ L\d+ D\d+$/.test(await txt('#hud-score')), await txt('#game-status'));
+}
+await restart();
+check('checkers restart', (await g('d.board')).filter(v => v).length === 24 && !(await g('d.over')));
+fit = await fitsPhone('checkers', '.ck-board');
+check('checkers fits a phone', fit.ok, fit.why);
+
+// ---------- SUDOKU ----------
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
+await open('sudoku');
+{
+  const today = await g('d.today');
+  const want = SUDOKU.easy[((today % SUDOKU.easy.length) + SUDOKU.easy.length) % SUDOKU.easy.length];
+  const got = (await g('d.givens')).map(v => v || '.').join('');
+  check("sudoku daily easy is today's bank puzzle", got === want && (await txt('#game-status')).startsWith('Daily #') && (await txt('#hud-hi-label')) === 'HI EASY');
+}
+const suEmpty = await g('d.givens.findIndex(v => !v)');
+const suRight = await g(`d.solution[${suEmpty}]`);
+const suWrong = suRight === 9 ? 1 : suRight + 1;
+await page.click(`.su-cell[data-i="${suEmpty}"]`);
+await page.click(`.su-num[data-d="${suWrong}"]`);
+check('sudoku pad places a digit', (await g(`d.values[${suEmpty}]`)) === suWrong);
+check('sudoku mistakes hidden when off', !(await page.$eval(`.su-cell[data-i="${suEmpty}"]`, e => e.classList.contains('wrong'))));
+await page.click('[data-tool="mistakes"]');
+check('sudoku MISTAKES ON shows it in red', await page.$eval(`.su-cell[data-i="${suEmpty}"]`, e => e.classList.contains('wrong')) && (await txt('[data-tool="mistakes"]')) === 'MISTAKES ON');
+await page.click('[data-tool="mistakes"]');
+await page.click('[data-tool="undo"]');
+check('sudoku undo', (await g(`d.values[${suEmpty}]`)) === 0);
+await page.click('[data-tool="pencil"]');
+await page.keyboard.press('Digit2'); await page.keyboard.press('Digit7');
+check('sudoku pencil marks', (await g(`d.notes[${suEmpty}]`)) === ((1 << 2) | (1 << 7)) && (await page.$$eval(`.su-cell[data-i="${suEmpty}"] .su-notes i`, e => e.map(x => x.textContent).join(''))) === '27');
+await page.click('[data-tool="pencil"]');
+await page.keyboard.press('ArrowRight');
+check('sudoku arrow keys move', (await g('d.cur')) === (suEmpty % 9 === 8 ? suEmpty - 8 : suEmpty + 1));
+const suLast = await g('d.nearlySolve()');
+await page.click(`.su-cell[data-i="${suLast}"]`);
+await page.keyboard.press('Digit' + (await g(`d.solution[${suLast}]`)));
+check('sudoku solved overlay', await waitFor(async () => (await overlayTitle()) === 'SOLVED!', 2000), await overlayTitle());
+check('sudoku best time saved + daily tick', /^\d+:\d\d$/.test(await txt('#hud-hi') || '') && (await txt('[data-level="easy"] .su-tick')).includes('✓'), await txt('#hud-hi'));
+await page.reload({ waitUntil: 'networkidle0' }); await waitFor(() => page.evaluate(() => !!window.__emGame));
+check("sudoku remembers today's solved daily", (await g('d.done')) && (await txt('#game-status')).startsWith("Solved today's"), await txt('#game-status'));
+await page.click('[data-mode="practice"]');
+check('sudoku practice deals another puzzle', (await g('d.mode')) === 'practice' && !(await g('d.done')) && (await txt('#game-status')).startsWith('Practice'));
+await page.click('[data-level="hard"]');
+check('sudoku hard', (await txt('#hud-hi-label')) === 'HI HARD' && (await g('d.givens')).filter(Boolean).length <= 28);
+await restart();
+check('sudoku restart', (await g('d.history')) === 0 && !(await g('d.done')));
+await page.click('[data-mode="daily"]'); await page.click('[data-level="easy"]');
+fit = await fitsPhone('sudoku', '.su-grid');
+check('sudoku grid fits a phone', fit.ok, fit.why);
+fit = await fitsPhone('sudoku', '.su-pad');
+check('sudoku number pad fits a phone', fit.ok, fit.why);
+
+// ---------- VOLLEY ----------
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
+await open('volley');
+check('volley waits to serve', (await g('d.state')) === 'ready' && (await txt('#hud-score')) === '0 - 0');
+await page.keyboard.press('Space');
+check('volley Space serves', (await g('d.state')) === 'running');
+await g('d.aimPastCpu()');
+check('volley ball past the computer scores', await waitFor(async () => (await txt('#hud-score')) === '1 - 0', 3000), await txt('#hud-score'));
+{
+  await sleep(900);
+  const r0 = await g('d.rally');
+  await g('d.aimAtYou()');
+  check('volley your paddle returns the ball', await waitFor(async () => (await g('d.rally')) > r0 && (await g('d.ball.vx')) > 0, 2000));
+}
+{
+  const y0 = await g('d.you');
+  const r = await page.$eval('canvas', e => { const b = e.getBoundingClientRect(); return [b.left + 40, b.top + 8]; });
+  await page.mouse.move(r[0], r[1] + 20); await page.mouse.move(r[0], r[1]);
+  await sleep(300);
+  check('volley mouse moves your paddle', (await g('d.you')) < y0, `${y0} -> ${await g('d.you')}`);
+}
+await g('d.setScore(6, 2)'); await g('d.aimPastCpu()');
+check('volley first to 7 wins', await waitFor(async () => (await overlayTitle()) === 'YOU WIN!', 3000), await overlayTitle());
+check('volley record saved', (await g('d.records.medium.w')) === 1 && (await txt('.vo-record')).includes('1 WON'), await txt('.vo-record'));
+await page.click('.overlay-btn');
+await page.click('[data-level="hard"]');
+check('volley hard level', (await g('d.level')) === 'hard' && (await txt('.vo-record')).startsWith('HARD RECORD'));
+await restart();
+check('volley restart', (await g('d.state')) === 'ready' && (await txt('#hud-score')) === '0 - 0');
+fit = await fitsPhone('volley', '.vo-wrap');
+check('volley fits a phone', fit.ok, fit.why);
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await page.goto(BASE + '#/', { waitUntil: 'networkidle0' }); await open('volley');
+{
+  const r = await page.$eval('canvas', e => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.left + 30, b.top + b.height / 2, b.height]; });
+  await page.touchscreen.touchStart(r[0], r[1]);
+  check('volley tap serves on a phone', (await g('d.state')) === 'running');
+  const y0 = await g('d.you');
+  await page.touchscreen.touchMove(r[0], r[1] + r[2] * 0.3); await page.touchscreen.touchMove(r[0], r[1] + r[2] * 0.45);
+  await sleep(250);
+  await page.touchscreen.touchEnd();
+  check('volley finger drag moves your paddle', (await g('d.you')) > y0, `${y0} -> ${await g('d.you')}`);
+}
+await page.setViewport({ width: 1280, height: 900 });
+
 // ---------- PORTAL ----------
 await page.goto(BASE + '#/', { waitUntil: 'networkidle0' });
 check(`portal ${games.length} cards`, (await page.$$eval('.card', e => e.length)) === games.length);
+{
+  const meta = await page.$eval('meta[name="description"]', e => e.content);
+  const html = await (await fetch(BASE)).text(); // as served, before the app replaces <main>
+  check(`homepage description lists all ${games.length} games`, games.every((x) => meta.includes(x.title)) && meta.includes(`${games.length} little`), meta);
+  check('no-JavaScript fallback lists every game', games.every((x) => html.includes(`<strong>${x.title.replace('&', '&amp;')}</strong>`)));
+  check('footer privacy note', (await txt('.site-footer')).includes(games.some((x) => x.online) ? 'online rooms' : 'scores live only in this browser'), await txt('.site-footer'));
+}
 check('portal card shows hi-score', (await page.$$eval('.card-hi', e => e.map(x => x.textContent).join('|'))).includes('000010'));
 await page.type('#search', 'mine');
 check('portal search', (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join() === 'Minesweeper');
 await page.$eval('#search', e => { e.value = ''; e.dispatchEvent(new Event('input')); });
-for (const cat of ['Arcade', 'Puzzle', 'Word', 'Board', 'Casual']) {
+for (const cat of categories) {
   await page.click(`[data-tab="${cat}"]`);
   const want = games.filter((x) => x.category === cat).map((x) => x.title).join();
   const got = (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join();
   check(`portal ${cat} tab`, got === want, got);
 }
 await page.click('[data-tab="All"]');
-for (const [q, want] of [['trail', 'Wordtrail'], ['groups', 'Grouped'], ['rocks', 'Rockblast']]) {
+for (const [q, want] of [['trail', 'Wordtrail'], ['groups', 'Grouped'], ['rocks', 'Rockblast'], ['klondike', 'Solitaire'], ['falling', 'Stackfall'], ['kings', 'Checkers'], ['paddle', 'Volley']]) {
   await page.$eval('#search', (e, q) => { e.value = q; e.dispatchEvent(new Event('input')); }, q);
   const got = (await page.$$eval('.card-title', e => e.map(x => x.textContent))).join();
   check(`portal search "${q}"`, got === want, got);
