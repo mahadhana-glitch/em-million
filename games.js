@@ -203,4 +203,13 @@ export const games = [
     scoreFormat: 'time',
     variants: [['easy', 'EASY'], ['medium', 'MED'], ['hard', 'HARD']],
   },
+  {
+    id: 'volley',
+    title: 'Volley',
+    category: 'Arcade',
+    description: 'A two-paddle ball duel. Beat the computer to 7 on Easy, Medium or Hard.',
+    color: '#ff8fb1',
+    highScore: false,
+    scoreLabel: 'SCORE',
+  },
 ];
