@@ -6,7 +6,7 @@ import { getBest, submitScore, formatScore, load, save, isFavorite, toggleFavori
 import { play } from './sound.js';
 import { escapeHTML, dots } from './pixel.js';
 
-export function renderGamePage(app, game) {
+export function renderGamePage(app, game, room = null) {
   let cancelled = false;
   let instance = null;
   let variant = null;
@@ -67,6 +67,8 @@ export function renderGamePage(app, game) {
   const api = {
     game,
     stage,
+    /** room code when opened from an online room link, else null */
+    room,
     sfx: play,
     setScore(v) { scoreEl.textContent = formatScore(game, v); },
     setVariant(v) { variant = v; showBest(); },

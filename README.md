@@ -55,6 +55,8 @@ npm run check:sudoku       # Sudoku: every puzzle has exactly one solution and t
 
 Card games share `src/cards/` (deck and seeded shuffle, card faces, drag-or-tap controller), so FreeCell or Spider only need their own rules file. The homepage's meta description, the no-JavaScript game list and the footer privacy note are generated from `games.js` at build time (see `siteText()` in `vite.config.js`).
 
+With a `.env` (see Online play below), the play-test also plays every online game between two separate browsers against the real database: pairing from the link, moves, wins on both screens, rematch, a refresh mid-game, a friend leaving, and a rule-breaking move being stopped. `npm run check:online` checks the database rules: a third person can't read, join, move in or listen to someone else's room. Both reuse saved test sign-ins (in `node_modules/.cache`), because Supabase allows 30 new anonymous sign-ins an hour per network.
+
 The Wordtrail builder is seeded, so rebuilding gives the same boards. To add a theme, add `[clue, TRAIL WORD, 'POOL OF WORDS']` to `scripts/wordtrail-themes.mjs`, then build and check. Grouped puzzles live in `games/grouped/puzzles.js` (easiest group first); run the checker after editing.
 
 ## Build it
@@ -195,6 +197,25 @@ The flower behind the hero is drawn on canvas from repeating text (`src/text-flo
 | `robots.txt` | allows everything |
 
 Unknown in-app routes (e.g. `#/play/nope`) show the same GAME OVER screen inside the app. The tab title and meta description change per page (`Snake · em.million.`). Link-preview bots don't run JavaScript, so shared links always show the site-wide card.
+
+## Online play
+
+Tic-Tac-Toe, Connect Four, Chess, Checkers and Volley have an ONLINE button: it makes a room, you send the link (`#/play/<game>/<ROOMCODE>`), and your friend plays from their own device. There are no accounts: each browser gets an anonymous Supabase sign-in.
+
+- **Backend:** a free Supabase project. Everything it needs is in `supabase/migrations/` (tables, row-level security, the room functions, and an hourly clean-up job) and `supabase/config.jsonc` (anonymous sign-ins on). Apply with `supabase db push`; push auth settings with `supabase config push`.
+- **Who can do what:** players can only read their own room and its moves. Every write goes through database functions that check it's your turn and the move looks right; the other device then checks the move against the full game rules and stops the game if it breaks them. The live channel (`room:<CODE>`: who's connected, Volley's paddles and ball) only lets in the room's two players.
+- **Clean-up:** every hour, rooms with no moves for a day are deleted with their moves, closed rooms after an hour, and anonymous sign-ins older than a week that are in no room.
+- **Keep-awake:** free projects pause after a week without use, so `.github/workflows/keep-awake.yml` pings the database every two days.
+- **Keys:** the site needs only the project URL and the *publishable* key, which are public by design. Locally they go in `.env` (ignored by git):
+
+  ```
+  VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+  VITE_SUPABASE_KEY=sb_publishable_...
+  ```
+
+  For the live site, set the same two names as repo **variables** (Settings → Secrets and variables → Actions → Variables). Never put the secret / service-role key anywhere in the site. Without the values, the site still builds and the ONLINE screens say online play is off.
+- **Loading:** the Supabase client (about 220 KB) loads only when someone presses ONLINE or opens a room link.
+- **Volley online:** each device judges the ball at its own paddle and tells the other about hits and misses; paddles are sent about 20 times a second. The host keeps score in the database, so a refresh keeps the score.
 
 ## Notes
 

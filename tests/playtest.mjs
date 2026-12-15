@@ -8,6 +8,7 @@
 // Needs the dev server: games expose test hooks (window.__emGame) only in dev.
 // Uses your installed Chrome; set CHROME_PATH if it lives somewhere else.
 import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
 import { games, categories } from '../games.js';
 import { PUZZLES as SUDOKU } from '../games/sudoku/puzzles.js';
 const BASE = process.argv[2] || 'http://localhost:5173/';
@@ -25,6 +26,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 process.on('unhandledRejection', e => { console.log(results.join('\n')); console.log('CRASH', e.message); console.log(errs.join('\n')); process.exit(1); });
 const check = (name, ok, info = '') => { results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  — ' + info : ''}`); };
+const txtOf = (p, sel) => p.$eval(sel, e => e.textContent.trim()).catch(() => '');
 const txt = sel => page.$eval(sel, e => e.textContent.trim()).catch(() => null);
 const overlayOpen = () => page.$eval('#overlay', e => !e.hidden);
 const overlayTitle = () => txt('.overlay-title');
@@ -375,6 +377,8 @@ for (let n = 0; n < 24; n++) {
 const hardRec = await g('d.records.hard');
 check('tic-tac-toe Hard never loses (24 random games)', hardRec.w === 0 && hardRec.w + hardRec.l + hardRec.d === 24, JSON.stringify(hardRec));
 await g('d.setDelay(380)');
+await sleep(700); // let the last game's end screen arrive, then clear it
+await g('d.newGame()');
 await page.click('[data-mode="two"]');
 for (const i of [0, 3, 1, 4]) await page.click(`.tt-cell[data-i="${i}"]`);
 await page.keyboard.press('Digit3');
@@ -530,7 +534,8 @@ await page.click('[data-draw="3"]');
 await page.click('.so-stock');
 check('solitaire draw 3 turns three cards', (await g('d.state.waste.length')) === 3 && (await txt('#hud-hi-label')) === 'HI DRAW 3');
 await g('(() => { for (let i = 0; i < 8; i++) d.drawCard(); })()');
-check('solitaire empty deck turns the pile over', (await g('d.state.stock.length')) === 24 && (await g('d.state.waste.length')) === 0, `${await g('d.state.stock.length')} / ${await g('d.state.waste.length')}`);
+// (aces and twos drawn along the way go home by themselves, so count all 52)
+check('solitaire empty deck turns the pile over', (await g('d.state.stock.length')) > 0 && (await g('d.state.waste.length')) === 0 && (await g('d.state.stock.length + d.state.found.flat().length + d.state.tab.flat().length')) === 52, `${await g('d.state.stock.length')} / ${await g('d.state.waste.length')}`);
 await page.click('[data-draw="1"]');
 await restart();
 check('solitaire restart', (await g('d.moves')) === 0 && (await g('d.state.stock.length')) === 24);
@@ -782,6 +787,143 @@ check('card opens game', (await page.url()).includes('#/play/memory'));
 await page.click('.back-btn');
 await sleep(200);
 check('back to portal', !!(await page.$('.hero')));
+
+
+// ---------- ONLINE (live, two devices) ----------
+// Two separate browser profiles = two anonymous players. Runs against the real
+// Supabase project when .env has VITE_SUPABASE_URL / VITE_SUPABASE_KEY.
+const ENV = (() => { try { return Object.fromEntries(readFileSync(new URL('../.env', import.meta.url), 'utf8').split('\n').filter((l) => /^\w+=/.test(l)).map((l) => l.split(/=(.*)/s).slice(0, 2))); } catch { return {}; } })();
+if (ENV.VITE_SUPABASE_URL && ENV.VITE_SUPABASE_KEY) {
+  // Each player is its own browser with a saved profile, so the anonymous
+  // sign-in is reused run after run (Supabase allows 30 new ones an hour).
+  const extra = [];
+  const mkPlayer = async (name) => {
+    const br = await puppeteer.launch({ executablePath: CHROME, headless: 'new', userDataDir: new URL(`../node_modules/.cache/playtest-${name}`, import.meta.url).pathname });
+    extra.push(br);
+    const p = (await br.pages())[0] || (await br.newPage());
+    await p.setViewport({ width: 1100, height: 900 });
+    p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(`[${name} ${m.type()}] ${m.text()}`); });
+    p.on('pageerror', (e) => errs.push(`${name} pageerror: ${e.message}`));
+    return p;
+  };
+  const A = await mkPlayer('A');
+  const B = await mkPlayer('B');
+  const gd = (p, e) => p.evaluate(`(() => { const d = window.__emGame && window.__emGame.debug; return ${e}; })()`);
+  const ttl = (p) => p.$eval('.overlay:not([hidden]) .overlay-title', (e) => e.textContent).catch(() => null);
+  const until = async (fn, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await fn()) return true; } catch { /* page busy */ } await sleep(150); } return false; };
+  const openOn = async (p, id) => { await p.goto(BASE + '#/play/' + id, { waitUntil: 'networkidle0' }); await until(() => p.evaluate(() => !!window.__emGame)); };
+  // A makes a room from the ONLINE button, B opens the link and joins
+  async function pair(id, button) {
+    await openOn(A, id);
+    await A.click(button);
+    await until(async () => (await ttl(A)) === 'PLAY ONLINE');
+    await A.click('.overlay [data-on="0"]');
+    const ok = await until(async () => !!(await A.$('.on-link')), 15000);
+    const link = ok ? await A.$eval('.on-link', (e) => e.value) : null;
+    if (!link) return false;
+    await B.goto(link, { waitUntil: 'networkidle0' });
+    await until(async () => (await ttl(B)) === 'JOIN ROOM');
+    await B.click('.overlay [data-on="0"]');
+    return until(async () => (await gd(A, 'd.online.started')) && (await gd(B, 'd.online.started')));
+  }
+  const both = async (title1, title2, a, b) => until(async () => (await ttl(a)) === title1 && (await ttl(b)) === title2);
+  const rematch = async () => { await A.click('.overlay [data-on="0"]'); await B.click('.overlay [data-on="0"]'); };
+
+  // Tic-Tac-Toe: full game, rematch (first move swaps), refresh mid-game
+  check('online: tic-tac-toe room made and joined from the link', await pair('tic-tac-toe', '[data-mode="online"]'));
+  check('online: both see each other connected', await until(async () => (await A.$eval('.on-dot', (e) => e.textContent)) === 'CONNECTED' && (await B.$eval('.on-dot', (e) => e.textContent)) === 'CONNECTED'));
+  {
+    const markA = await gd(A, 'd.mine');
+    const X = markA === 'X' ? A : B, O = markA === 'X' ? B : A;
+    check('online: one X, one O', ['X', 'O'].includes(markA) && (await gd(B, 'd.mine')) !== markA);
+    check('online: not your turn = board locked', await O.$eval('.tt-cell[data-i="4"]', (e) => e.disabled));
+    for (const [p, i] of [[X, 0], [O, 3], [X, 1], [O, 4], [X, 2]]) {
+      await until(async () => !(await p.$eval(`.tt-cell[data-i="${i}"]`, (e) => e.disabled)));
+      await p.click(`.tt-cell[data-i="${i}"]`);
+    }
+    check('online: tic-tac-toe win on one device, loss on the other', await both('YOU WIN!', 'FRIEND WINS', X, O), `${await ttl(X)} / ${await ttl(O)}`);
+    check('online: boards match', JSON.stringify(await gd(A, 'd.board')) === JSON.stringify(await gd(B, 'd.board')));
+    await rematch();
+    check('online: rematch starts round 2 and swaps who is X', await until(async () => (await gd(A, 'd.online.round')) === 2 && (await gd(B, 'd.online.round')) === 2 && (await gd(A, 'd.mine')) !== markA));
+    const X2 = (await gd(A, 'd.mine')) === 'X' ? A : B, O2 = X2 === A ? B : A;
+    await until(async () => !(await X2.$eval('.tt-cell[data-i="4"]', (e) => e.disabled))); await X2.click('.tt-cell[data-i="4"]');
+    await until(async () => !(await O2.$eval('.tt-cell[data-i="0"]', (e) => e.disabled))); await O2.click('.tt-cell[data-i="0"]');
+    await until(async () => (await gd(X2, 'd.board'))[0] === 'O');
+    await A.reload({ waitUntil: 'networkidle0' });
+    check('online: refresh reconnects with the board restored', await until(async () => (await gd(A, 'd.online.started')) && JSON.stringify(await gd(A, 'd.board')) === JSON.stringify(await gd(B, 'd.board'))), JSON.stringify(await gd(A, 'd.board')));
+    await until(async () => !(await X2.$eval('.tt-cell[data-i="8"]', (e) => e.disabled))); await X2.click('.tt-cell[data-i="8"]');
+    check('online: moves still flow after the refresh', await until(async () => (await gd(O2, 'd.board'))[8] === 'X'));
+  }
+  await B.goto(BASE + '#/', { waitUntil: 'networkidle0' });
+  check('online: friend leaving shows FRIEND LEFT', await until(async () => (await ttl(A)) === 'FRIEND LEFT'), await ttl(A));
+  await A.click('.overlay [data-on="1"]');
+  check('online: PLAY ON THIS DEVICE goes back to the computer', !(await gd(A, 'd.online.active')) && (await gd(A, 'd.mode')) !== 'online' && !A.url().match(/\/[A-Z2-9]{8}$/));
+
+  // Connect Four: first player stacks column 0 four times
+  check('online: connect four paired', await pair('connect-four', '[data-level="online"]'));
+  {
+    const F = (await gd(A, 'd.turn')) === 1 ? A : B, S = F === A ? B : A;
+    for (const [p, c] of [[F, 0], [S, 1], [F, 0], [S, 1], [F, 0], [S, 1], [F, 0]]) {
+      await until(async () => !(await p.$eval(`.c4-colbtn[data-col="${c}"]`, (e) => e.disabled)));
+      await p.click(`.c4-colbtn[data-col="${c}"]`);
+    }
+    check('online: connect four win / loss', await both('YOU WIN!', 'FRIEND WINS', F, S), `${await ttl(F)} / ${await ttl(S)}`);
+    const flip = (b) => b.map((v) => (v === 1 ? 2 : v === 2 ? 1 : 0));
+    check('online: each sees own discs blue', JSON.stringify(await gd(F, 'd.board')) === JSON.stringify(flip(await gd(S, 'd.board'))));
+    await A.click('.overlay [data-on="1"]');
+  }
+
+  // Chess: the quickest mate, played through the board handler
+  check('online: chess paired', await pair('chess', '[data-level="online"]'));
+  {
+    const Wt = (await gd(A, 'd.player')) === 'w' ? A : B, Bk = Wt === A ? B : A;
+    check('online: one white, one black (board turned for black)', (await gd(Bk, 'd.player')) === 'b' && (await Bk.$eval('.ch-coords', (e) => e.textContent.trim()[0])) !== (await Wt.$eval('.ch-coords', (e) => e.textContent.trim()[0])));
+    for (const [p, from, to] of [[Wt, 'f2', 'f3'], [Bk, 'e7', 'e5'], [Wt, 'g2', 'g4'], [Bk, 'd8', 'h4']]) {
+      await until(async () => (await gd(p, 'd.chess.turn()')) === (await gd(p, 'd.player')));
+      await gd(p, `(d.onSquare('${from}'), d.onSquare('${to}'), 1)`);
+    }
+    check('online: chess checkmate seen by both', await both('CHECKMATE! YOU WIN', 'CHECKMATE', Bk, Wt), `${await ttl(Bk)} / ${await ttl(Wt)}`);
+    check('online: same position on both', (await gd(A, 'd.chess.fen()')) === (await gd(B, 'd.chess.fen()')));
+    await A.click('.overlay [data-on="1"]');
+  }
+
+  // Checkers: real taps, flipped board for cyan, and a rule-breaking move is refused
+  check('online: checkers paired', await pair('checkers', '[data-mode="online"]'));
+  {
+    const P = (await gd(A, 'd.mySide')) === 1 ? A : B, C = P === A ? B : A;
+    check('online: cyan player sees the board turned', await C.$eval('.ck-board', (e) => e.classList.contains('flip')) && !(await P.$eval('.ck-board', (e) => e.classList.contains('flip'))));
+    for (const p of [P, C, P]) {
+      await until(async () => (await gd(p, 'd.turn')) === (await gd(p, 'd.mySide')) && (await gd(p, 'd.moves.length')) > 0);
+      const m = await gd(p, 'd.moves[0]');
+      await p.click(`.ck-sq[data-i="${m.from}"]`);
+      for (const sq of m.path) await p.click(`.ck-sq[data-i="${sq}"]`);
+    }
+    check('online: checkers boards match after 3 moves', await until(async () => JSON.stringify(await gd(A, 'd.board')) === JSON.stringify(await gd(B, 'd.board')) && (await gd(A, 'd.turn')) === -1));
+    // cyan's turn: send a well-formed but illegal move straight to the database
+    await C.evaluate(async () => { const n = await import('/src/online/net.js'); const o = window.__emGame.debug.online; await n.makeMove(o.code, o.round, o.seq, '1-26'); });
+    check('online: a rule-breaking move stops the game on the other device', await until(async () => (await ttl(P)) === 'GAME STOPPED'), await ttl(P));
+    await P.click('.overlay [data-on="1"]');
+  }
+
+  // Volley: paddles sync live, misses score on both screens, first to 7
+  check('online: volley paired', await pair('volley', '[data-level="online"]'));
+  {
+    const H = (await gd(A, 'd.amHost')) ? A : B, G = H === A ? B : A;
+    await G.focus('canvas').catch(() => {});
+    const y0 = await gd(H, 'd.cpu');
+    await G.keyboard.down('ArrowUp'); await sleep(500); await G.keyboard.up('ArrowUp');
+    check('online: guest paddle moves on the host screen', await until(async () => (await gd(H, 'd.cpu')) < y0 - 40, 4000), `${y0} -> ${await gd(H, 'd.cpu')}`);
+    const serve = async () => until(async () => !(await gd(H, 'd.serving')) && !(await gd(G, 'd.serving')), 6000);
+    await serve(); await gd(H, 'd.missMine()');
+    check('online: host miss = guest point on both screens', await until(async () => (await txtOf(H, '#hud-score')) === '0 - 1' && (await txtOf(G, '#hud-score')) === '1 - 0'), `${await txtOf(H, '#hud-score')} / ${await txtOf(G, '#hud-score')}`);
+    for (let k = 0; k < 7; k++) { await serve(); await gd(G, 'd.missMine()'); await until(async () => (await txtOf(H, '#hud-score')).startsWith(String(k + 1)), 5000); }
+    check('online: volley first to 7, win / loss on both', await both('YOU WIN!', 'FRIEND WINS', H, G), `${await txtOf(H, '#hud-score')} ${await ttl(H)} / ${await ttl(G)}`);
+    await A.click('.overlay [data-on="1"]');
+  }
+  for (const br of extra) await br.close();
+} else {
+  check('online tests skipped (no .env with Supabase values)', true);
+}
 
 // ---------- STORAGE BLOCKED ----------
 const p2 = await browser.newPage();

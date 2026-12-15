@@ -4,6 +4,7 @@ import './style.css';
 import { Chess } from 'chess.js';
 import { search } from './engine.js';
 import { pieceSVG } from './pieces.js';
+import { onlineMatch } from '../../src/online/match.js';
 
 const FILES = 'abcdefgh';
 const LEVEL_NAMES = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD' };
@@ -14,6 +15,7 @@ export default {
     'Click or tap one of your pieces to see its moves (the glowing dots), then click where it should go.',
     'Every rule is in: check, checkmate, stalemate, castling (move the king two squares), en passant and promotion.',
     'UNDO takes back your last move. Your win / loss / draw record is saved.',
+    'ONLINE makes a room: send the link to a friend. Whoever moves first plays white; colors swap each rematch.',
   ],
   mount(stage, api) {
     let level = api.store.get('level', 'medium');
@@ -25,6 +27,7 @@ export default {
     stage.innerHTML = `
       <div class="toolbar" role="group" aria-label="Game options">
         ${Object.keys(LEVEL_NAMES).map((k) => `<button type="button" class="px-btn" data-level="${k}" aria-pressed="${k === level}">${LEVEL_NAMES[k]}</button>`).join('')}
+        <button type="button" class="px-btn" data-level="online" aria-pressed="false">ONLINE</button>
         <button type="button" class="px-btn" id="ch-side"></button>
         <button type="button" class="px-btn" id="ch-undo">UNDO</button>
       </div>
@@ -46,6 +49,8 @@ export default {
     const movesEl = stage.querySelector('.ch-moves');
 
     let chess, selected, targets, over, thinking, reqId = 0;
+    let onlineMode = false;
+    let localPlayer = player;
 
     // AI worker, with an in-page fallback if workers are unavailable.
     let worker = null;
@@ -63,7 +68,10 @@ export default {
       return player === 'w' ? FILES[col] + (8 - row) : FILES[7 - col] + (row + 1);
     }
 
-    function showRecord() { api.setScore(`W${record.w} L${record.l} D${record.d}`); }
+    function showRecord() {
+      const r = onlineMode ? online.record() : record;
+      api.setScore(`W${r.w} L${r.l} D${r.d}`);
+    }
 
     function drawCoords() {
       stage.querySelector('.ch-coords').innerHTML = Array.from({ length: 64 }, (_, i) => {
@@ -111,7 +119,8 @@ export default {
       for (let i = 0; i < hist.length; i += 2) html += `<li><span>${hist[i]}</span><span>${hist[i + 1] || ''}</span></li>`;
       movesEl.innerHTML = html || '<li class="ch-empty">No moves yet</li>';
       movesEl.scrollTop = movesEl.scrollHeight;
-      undoBtn.disabled = over || !chess.history({ verbose: true }).some((m) => m.color === player);
+      undoBtn.disabled = onlineMode || over || !chess.history({ verbose: true }).some((m) => m.color === player);
+      sideBtn.disabled = onlineMode;
     }
 
     function findKing(color) {
@@ -153,7 +162,8 @@ export default {
       targets = [];
       render();
       if (checkEnd()) return;
-      if (chess.turn() !== player) askAi();
+      if (onlineMode) api.setStatus(chess.turn() === player ? (chess.inCheck() ? 'Check! Your move' : 'Your move') : "Friend's move");
+      else if (chess.turn() !== player) askAi();
       else api.setStatus(chess.inCheck() ? 'Check! Your move' : 'Your move');
     }
 
@@ -165,11 +175,25 @@ export default {
       let result;
       if (chess.isCheckmate()) {
         result = chess.turn() === player ? 'l' : 'w';
+        if (onlineMode) {
+          render();
+          api.setStatus('');
+          online.finish(result === 'w' ? 'CHECKMATE! YOU WIN' : 'CHECKMATE', result === 'w' ? 'win' : 'loss');
+          showRecord();
+          return true;
+        }
         title = result === 'w' ? 'CHECKMATE! YOU WIN' : 'CHECKMATE';
         line = result === 'w' ? `You beat the ${LEVEL_NAMES[level]} computer.` : 'The computer got you this time.';
       } else {
         result = 'd';
         title = 'DRAW';
+        if (onlineMode) {
+          render();
+          api.setStatus('');
+          online.finish('DRAW', 'draw', [chess.isStalemate() ? 'Stalemate.' : 'A draw by the rules.']);
+          showRecord();
+          return true;
+        }
         line = chess.isStalemate() ? 'Stalemate: no legal moves, but no check.'
           : chess.isInsufficientMaterial() ? 'Not enough pieces left to checkmate.'
           : chess.isThreefoldRepetition() ? 'The same position came up three times.'
@@ -190,6 +214,7 @@ export default {
     function tryMove(from, to, promotion) {
       try {
         const m = chess.move({ from, to, promotion });
+        if (onlineMode && !replaying) online.send(`${from}${to}${promotion || ''}`);
         api.sfx(m.captured ? 'hit' : 'move');
         afterMove();
       } catch {
@@ -210,7 +235,7 @@ export default {
     }
 
     function onSquare(sq) {
-      if (over || thinking || chess.turn() !== player || !promoEl.hidden) return;
+      if (over || thinking || chess.turn() !== player || !promoEl.hidden || (onlineMode && !online.started)) return;
       const p = chess.get(sq);
       if (selected && targets.includes(sq)) {
         const from = selected;
@@ -237,6 +262,8 @@ export default {
 
     stage.querySelector('.toolbar').addEventListener('click', (e) => {
       const lv = e.target.closest('[data-level]');
+      if (lv && lv.dataset.level === 'online') { goOnline(); return; }
+      if (lv && onlineMode) { online.leave(true); leaveOnline(); level = lv.dataset.level; reset(); }
       if (lv) {
         level = lv.dataset.level;
         api.store.set('level', level);
@@ -266,14 +293,74 @@ export default {
       api.setStatus('Move taken back. Your move');
     });
 
-    reset();
+    // ---- online ----
+    let replaying = false;
+    function pressed(k) { stage.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === k))); }
+    const online = onlineMatch(api, {
+      game: 'chess',
+      onStart({ meFirst, moves }) {
+        onlineMode = true;
+        reqId++;
+        thinking = false;
+        player = meFirst ? 'w' : 'b';
+        drawCoords();
+        chess = new Chess();
+        selected = null;
+        targets = [];
+        over = false;
+        promoEl.hidden = true;
+        sideBtn.textContent = player === 'w' ? 'YOU: WHITE' : 'YOU: BLACK';
+        pressed('online');
+        replaying = true;
+        for (const m of moves) {
+          try { chess.move({ from: m.move.slice(0, 2), to: m.move.slice(2, 4), promotion: m.move[4] }); } catch { break; }
+        }
+        replaying = false;
+        showRecord();
+        render();
+        if (!checkEnd()) api.setStatus(chess.turn() === player ? 'Your move' : "Friend's move");
+      },
+      onMove(move) {
+        if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move) || over || chess.turn() === player) return false;
+        try {
+          const m = chess.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
+          api.sfx(m.captured ? 'hit' : 'move');
+        } catch {
+          return false; // chess.js says it's illegal
+        }
+        afterMove();
+        return true;
+      },
+      onExit() { leaveOnline(); reset(); },
+    });
+    function leaveOnline() {
+      onlineMode = false;
+      player = localPlayer;
+      pressed(level);
+    }
+    function goOnline() {
+      reqId++;
+      thinking = false;
+      localPlayer = player;
+      onlineMode = true;
+      pressed('online');
+      chess = new Chess();
+      over = true;
+      render();
+      showRecord();
+      api.setStatus('');
+      online.open();
+    }
+
+    if (api.room) { localPlayer = player; onlineMode = true; pressed('online'); chess = new Chess(); over = true; selected = null; targets = []; render(); online.join(api.room); } else reset();
     return {
-      restart: reset,
+      restart() { if (onlineMode) return; reset(); },
       destroy() { reqId++; worker?.terminate(); },
       debug: {
         get chess() { return chess; },
         get over() { return over; },
         get thinking() { return thinking; },
+        get player() { return player; }, get onlineMode() { return onlineMode; }, online,
         onSquare,
         load(fen) { reqId++; chess.load(fen); over = false; thinking = false; render(); if (chess.turn() !== player) askAi(); },
       },

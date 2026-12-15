@@ -13,9 +13,11 @@
     "build:wordtrail": "node scripts/build-wordtrail.mjs",
     "check:wordtrail": "node scripts/check-wordtrail.mjs",
     "build:sudoku": "node scripts/build-sudoku.mjs",
-    "check:sudoku": "node scripts/check-sudoku.mjs"
+    "check:sudoku": "node scripts/check-sudoku.mjs",
+    "check:online": "node scripts/check-online.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "chess.js": "^1.4.0"
   },
   "devDependencies": {

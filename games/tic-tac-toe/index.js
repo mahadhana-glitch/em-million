@@ -2,9 +2,10 @@
 // two players sharing one device.
 import './style.css';
 import { pixelSVG } from '../../src/pixel.js';
+import { onlineMatch } from '../../src/online/match.js';
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-const MODES = { easy: 'EASY', hard: 'HARD', two: '2 PLAYERS' };
+const MODES = { easy: 'EASY', hard: 'HARD', two: '2 PLAYERS', online: 'ONLINE' };
 const MARK = {
   X: pixelSVG(['x....x', '.x..x.', '..xx..', '..xx..', '.x..x.', 'x....x'], { x: '#ff4fd8' }, { className: 'tt-mark' }),
   O: pixelSVG(['.oooo.', 'o....o', 'o....o', 'o....o', 'o....o', '.oooo.'], { o: '#39f3ff' }, { className: 'tt-mark' }),
@@ -48,6 +49,7 @@ export default {
     'EASY: the computer makes mistakes. HARD: it never loses. 2 PLAYERS: take turns on one device.',
     'Click or tap a square, or press 1-9 (1 is top left). Who goes first swaps every game.',
     'Your win / loss / draw record vs. the computer is saved for each level.',
+    'ONLINE makes a room: send the link to a friend and play on two devices. Who goes first swaps each rematch.',
   ],
   mount(stage, api) {
     stage.innerHTML = `
@@ -61,12 +63,16 @@ export default {
     const blank = () => ({ easy: { w: 0, l: 0, d: 0 }, hard: { w: 0, l: 0, d: 0 }, two: { x: 0, o: 0, d: 0 } });
     let records = api.store.get('records', null);
     if (!records || typeof records !== 'object' || !records.easy || !records.hard || !records.two) records = blank();
-    let mode = MODES[api.store.get('mode', 'hard')] ? api.store.get('mode', 'hard') : 'hard';
+    let mode = MODES[api.store.get('mode', 'hard')] && api.store.get('mode', 'hard') !== 'online' ? api.store.get('mode', 'hard') : 'hard';
+    let lastLocal = mode;
+    let mine = 'X'; // online: which mark is mine
     let humanFirst = api.store.get('humanFirst', true) !== false;
     let board, turn, over, cpuTimer, cpuDelay = 380;
 
-    const vsCpu = () => mode !== 'two';
+    const vsCpu = () => mode === 'easy' || mode === 'hard';
+    const isOnline = () => mode === 'online';
     function showRecord() {
+      if (isOnline()) { const o = online.record(); api.setScore(`W${o.w} L${o.l} D${o.d}`); return; }
       const r = records[mode];
       api.setScore(vsCpu() ? `W${r.w} L${r.l} D${r.d}` : `X:${r.x} O:${r.o} D:${r.d}`);
     }
@@ -96,13 +102,14 @@ export default {
       cells.forEach((c, i) => {
         c.innerHTML = board[i] ? MARK[board[i]] : '';
         c.classList.toggle('win', line.includes(i));
-        c.disabled = over || !!board[i] || (vsCpu() && turn !== human());
+        c.disabled = over || !!board[i] || (vsCpu() && turn !== human()) || (isOnline() && (!online.started || turn !== mine));
         c.setAttribute('aria-label', `Square ${i + 1}: ${board[i] || 'empty'}`);
       });
     }
 
-    function play(i) {
+    function play(i, remote = false) {
       if (over || board[i]) return false;
+      if (isOnline() && !remote && !replaying) online.send(String(i));
       board[i] = turn;
       api.sfx(turn === 'X' ? 'move' : 'blip');
       const w = winner(board);
@@ -111,7 +118,8 @@ export default {
       render();
       if (vsCpu()) {
         if (turn === cpu()) { api.setStatus('Computer is thinking...'); cpuTurn(); } else api.setStatus('Your move!');
-      } else api.setStatus(`${turn}'s turn`);
+      } else if (isOnline()) onlineStatus();
+      else api.setStatus(`${turn}'s turn`);
       return true;
     }
 
@@ -128,8 +136,20 @@ export default {
       }, cpuDelay);
     }
 
+    function onlineStatus() {
+      api.setStatus(turn === mine ? `Your move (${mine})` : `Friend's move (${turn})`);
+    }
+
     function end(w) {
       over = true;
+      if (isOnline()) {
+        render(w.line);
+        api.setStatus('');
+        const result = w.who === 'draw' ? 'draw' : w.who === mine ? 'win' : 'loss';
+        online.finish(result === 'win' ? 'YOU WIN!' : result === 'loss' ? 'FRIEND WINS' : "IT'S A DRAW", result, [`You played ${mine}`]);
+        showRecord();
+        return;
+      }
       const r = records[mode];
       let title;
       if (vsCpu()) {
@@ -161,30 +181,78 @@ export default {
     stage.querySelector('.toolbar').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
       if (!b) return;
+      b.blur();
+      if (b.dataset.mode === 'online') { goOnline(); return; }
+      if (isOnline()) online.leave(true);
       mode = b.dataset.mode;
+      lastLocal = mode;
       api.store.set('mode', mode);
       api.sfx('coin');
-      b.blur();
       newGame();
     });
+
+    // ---- online ----
+    let replaying = false;
+    const online = onlineMatch(api, {
+      game: 'tic-tac-toe',
+      onStart({ meFirst, moves }) {
+        mode = 'online';
+        clearTimeout(cpuTimer);
+        board = Array(9).fill(null);
+        over = false;
+        turn = 'X';
+        mine = meFirst ? 'X' : 'O';
+        stage.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === 'online')));
+        showRecord();
+        replaying = true;
+        for (const m of moves) play(Number(m.move), true);
+        replaying = false;
+        render();
+        if (!over) onlineStatus();
+      },
+      onMove(move) {
+        const i = Number(move);
+        if (!/^[0-8]$/.test(move) || over || board[i] || turn === mine) return false;
+        return play(i, true);
+      },
+      onExit() { mode = lastLocal; newGame(); },
+    });
+    function goOnline() {
+      clearTimeout(cpuTimer);
+      mode = 'online';
+      stage.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === 'online')));
+      board = Array(9).fill(null);
+      over = false;
+      showRecord();
+      render();
+      api.setStatus('');
+      online.open();
+    }
     function onKey(e) {
       if (!/^Digit[1-9]$/.test(e.code) || e.target.closest?.('input, textarea')) return;
       if (!document.querySelector('.overlay[hidden]')) return;
       const i = Number(e.code.slice(5)) - 1;
-      if (over || (vsCpu() && turn !== human())) return;
+      if (over || (vsCpu() && turn !== human()) || (isOnline() && (!online.started || turn !== mine))) return;
       e.preventDefault();
       play(i);
     }
     window.addEventListener('keydown', onKey);
 
-    newGame();
+    if (api.room) { goOnlineJoin(); } else newGame();
+    function goOnlineJoin() {
+      mode = 'online';
+      board = Array(9).fill(null);
+      over = true;
+      render();
+      online.join(api.room);
+    }
     return {
-      restart() { newGame(); },
+      restart() { if (isOnline()) { api.setStatus(online.started ? 'Online: finish, then REMATCH' : ''); return; } newGame(); },
       destroy() { clearTimeout(cpuTimer); over = true; window.removeEventListener('keydown', onKey); },
       debug: {
         get board() { return board; }, get over() { return over; }, get turn() { return turn; },
         get human() { return human(); }, get mode() { return mode; }, get records() { return records; },
-        play, newGame, setDelay(ms) { cpuDelay = ms; },
+        play, newGame, setDelay(ms) { cpuDelay = ms; }, online, get mine() { return mine; },
       },
     };
   },

@@ -3,9 +3,10 @@
 // must be finished; men are crowned on the far row.
 import './style.css';
 import { pixelSVG } from '../../src/pixel.js';
-import { startBoard, legalMoves, applyMove, chooseMove, PINK, CYAN } from './engine.js';
+import { startBoard, legalMoves, applyMove, chooseMove, sameMove, PINK, CYAN } from './engine.js';
+import { onlineMatch } from '../../src/online/match.js';
 
-const MODES = { easy: 'EASY', hard: 'HARD', two: '2 PLAYERS' };
+const MODES = { easy: 'EASY', hard: 'HARD', two: '2 PLAYERS', online: 'ONLINE' };
 const DRAW_PLIES = 80; // 40 moves each with no capture or crowning = draw
 const NAME = { [PINK]: 'Pink', [CYAN]: 'Cyan' };
 const DISC = ['..xxxx..', '.xxxxxx.', 'xxhxxxxx', 'xhxxxxxx', 'xxxxxxxx', 'xxxxxxxx', '.xsxxsx.', '..ssss..'];
@@ -23,6 +24,7 @@ export default {
     'Reach the far row to crown a king. Kings move and jump backwards too.',
     'Tap a piece, then tap where it goes (for a multi-jump, tap each landing square). Take all enemy pieces or leave them no move to win.',
     'EASY and HARD play the computer (you are pink; who starts swaps each game). 2 PLAYERS shares one device.',
+    'ONLINE makes a room: send the link to a friend. Whoever moves first is pink; your pieces are always at the bottom.',
   ],
   mount(stage, api) {
     stage.innerHTML = `
@@ -46,14 +48,19 @@ export default {
     const blank = () => ({ easy: { w: 0, l: 0, d: 0 }, hard: { w: 0, l: 0, d: 0 }, two: { p: 0, c: 0, d: 0 } });
     let records = api.store.get('records', null);
     if (!records || !records.easy || !records.hard || !records.two) records = blank();
-    let mode = MODES[api.store.get('mode', 'easy')] ? api.store.get('mode', 'easy') : 'easy';
+    let mode = MODES[api.store.get('mode', 'easy')] && api.store.get('mode', 'easy') !== 'online' ? api.store.get('mode', 'easy') : 'easy';
+    let lastLocal = mode;
+    let mySide = PINK;
+    let replaying = false;
     let humanFirst = api.store.get('humanFirst', true) !== false;
     let board, turn, moves, sel, partial, over, quiet, lastMove, cpuTimer, cpuDelay = 420;
 
-    const vsCpu = () => mode !== 'two';
-    const humanTurn = () => !vsCpu() || turn === PINK;
+    const vsCpu = () => mode === 'easy' || mode === 'hard';
+    const isOnline = () => mode === 'online';
+    const humanTurn = () => (isOnline() ? online.started && turn === mySide : !vsCpu() || turn === PINK);
 
     function showRecord() {
+      if (isOnline()) { const o = online.record(); api.setScore(`W${o.w} L${o.l} D${o.d}`); return; }
       const r = records[mode];
       api.setScore(vsCpu() ? `W${r.w} L${r.l} D${r.d}` : `P:${r.p} C:${r.c} D:${r.d}`);
     }
@@ -80,7 +87,8 @@ export default {
       if (quiet >= DRAW_PLIES) { end(0, 'draw rule'); return; }
       render();
       const must = moves[0].caps.length ? ' (must jump)' : '';
-      if (vsCpu()) {
+      if (isOnline()) api.setStatus(turn === mySide ? `Your move${must}` : "Friend's move");
+      else if (vsCpu()) {
         if (turn === CYAN) { api.setStatus('Computer is thinking...'); cpuTurn(); } else api.setStatus(`Your move${must}`);
       } else api.setStatus(`${NAME[turn]}'s move${must}`);
     }
@@ -137,7 +145,8 @@ export default {
       }
     }
 
-    function play(m) {
+    function play(m, remote = false) {
+      if (isOnline() && !remote && !replaying) online.send(`${m.from}-${m.path.join('-')}`);
       const r = applyMove(board, m);
       board = r.board;
       lastMove = m;
@@ -161,6 +170,14 @@ export default {
       over = true;
       sel = null;
       render();
+      if (isOnline()) {
+        api.setStatus('');
+        const result = winner === 0 ? 'draw' : winner === mySide ? 'win' : 'loss';
+        const why2 = why === 'draw rule' ? '40 moves each with no capture' : why === 'no moves' && winner ? `${winner === mySide ? 'Your friend has' : 'You have'} no moves left` : '';
+        online.finish(result === 'win' ? 'YOU WIN!' : result === 'loss' ? 'FRIEND WINS' : "IT'S A DRAW", result, why2 ? [why2] : []);
+        showRecord();
+        return;
+      }
       const r = records[mode];
       let title;
       if (winner === 0) { r.d++; title = "IT'S A DRAW"; api.sfx('flip'); }
@@ -188,16 +205,73 @@ export default {
     stage.querySelector('.toolbar').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
       if (!b) return;
+      b.blur();
+      if (b.dataset.mode === 'online') { goOnline(); return; }
+      if (isOnline()) online.leave(true);
       mode = b.dataset.mode;
+      lastLocal = mode;
       api.store.set('mode', mode);
       api.sfx('coin');
-      b.blur();
       newGame();
     });
 
-    newGame();
+    // ---- online ----
+    function pressed(k) { stage.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === k))); }
+    function flip() { boardEl.classList.toggle('flip', isOnline() && mySide === CYAN); }
+    const online = onlineMatch(api, {
+      game: 'checkers',
+      onStart({ meFirst, moves: list }) {
+        clearTimeout(cpuTimer);
+        mode = 'online';
+        mySide = meFirst ? PINK : CYAN;
+        pressed('online');
+        flip();
+        board = startBoard();
+        over = false;
+        quiet = 0;
+        lastMove = null;
+        turn = PINK;
+        showRecord();
+        replaying = true;
+        moves = legalMoves(board, turn);
+        for (const m of list) {
+          const parts = m.move.split('-').map(Number);
+          const mv = moves.find((x) => sameMove(x, { from: parts[0], path: parts.slice(1) }));
+          if (!mv) break;
+          play(mv, true);
+          if (over) break;
+        }
+        replaying = false;
+        if (!over) startTurn();
+      },
+      onMove(move) {
+        if (!/^\d{1,2}(-\d{1,2}){1,12}$/.test(move) || over || turn === mySide) return false;
+        const parts = move.split('-').map(Number);
+        const mv = moves.find((x) => sameMove(x, { from: parts[0], path: parts.slice(1) }));
+        if (!mv) return false; // not legal by our own rules
+        play(mv, true);
+        return true;
+      },
+      onExit() { mode = lastLocal; flip(); newGame(); },
+    });
+    function goOnline() {
+      clearTimeout(cpuTimer);
+      mode = 'online';
+      pressed('online');
+      board = startBoard();
+      moves = [];
+      sel = null;
+      partial = [];
+      over = true;
+      render();
+      showRecord();
+      api.setStatus('');
+      online.open();
+    }
+
+    if (api.room) { mode = 'online'; pressed('online'); board = startBoard(); moves = []; sel = null; partial = []; over = true; render(); online.join(api.room); } else newGame();
     return {
-      restart() { newGame(); },
+      restart() { if (isOnline()) return; newGame(); },
       destroy() { clearTimeout(cpuTimer); over = true; },
       debug: {
         get board() { return board.slice(); }, get turn() { return turn; }, get over() { return over; },
@@ -207,6 +281,7 @@ export default {
         /** Load a position: 64 values, and whose turn it is. */
         setBoard(b, t = PINK) { clearTimeout(cpuTimer); board = b.slice(); turn = t; over = false; quiet = 0; lastMove = null; api.hideOverlay(); startTurn(); },
         playFirst() { if (moves.length) play(moves[0]); },
+        online, get mySide() { return mySide; },
         setQuiet(n) { quiet = n; },
       },
     };

@@ -2,6 +2,7 @@
 // The ball speeds up with every return, and where it hits the paddle sets
 // the angle. Three computer levels; your win / loss record is kept per level.
 import './style.css';
+import { onlineMatch } from '../../src/online/match.js';
 
 const W = 480;
 const H = 320;
@@ -23,11 +24,13 @@ export default {
     'Move your paddle with the mouse or a finger on the court, or with Up / Down (W / S).',
     'Where the ball hits your paddle sets its angle: the edges send it off steeply. It gets faster with every return.',
     'Press Space, click or tap to serve. P pauses. EASY, MEDIUM and HARD keep separate win / loss records.',
+    'ONLINE makes a room: send the link to a friend. You always see yourself on the left, in pink.',
   ],
   mount(stage, api) {
     stage.innerHTML = `
       <div class="toolbar" role="group" aria-label="Computer level">
         ${Object.entries(LEVELS).map(([k, v]) => `<button type="button" class="px-btn" data-level="${k}">${v.name}</button>`).join('')}
+        <button type="button" class="px-btn" data-level="online">ONLINE</button>
       </div>
       <div class="vo-wrap"><canvas class="game-canvas" width="${W * 2}" height="${H * 2}" role="img" aria-label="Volley court"></canvas></div>
       <p class="vo-record"></p>`;
@@ -43,8 +46,15 @@ export default {
     let level = LEVELS[api.store.get('level', 'medium')] ? api.store.get('level', 'medium') : 'medium';
     let you, cpu, ball, score, state, raf, last, serveTo, wait, rally, best, aim, aimT, pointerY;
     const keys = { up: false, down: false };
+    // online: the host is the left paddle (`you`), the guest the right (`cpu`)
+    let onlineMode = false, amHost = true, remoteY = H / 2, padSent = 0, lastPadY = -1;
+    const mine = () => (onlineMode && !amHost ? cpu : you);
+    const theirs = () => (onlineMode && !amHost ? you : cpu);
+    const myScore = () => (onlineMode && !amHost ? score.cpu : score.you);
+    const theirScore = () => (onlineMode && !amHost ? score.you : score.cpu);
 
     function showRecord() {
+      if (onlineMode) { const o = online.record(); recordEl.textContent = `ONLINE RECORD: ${o.w} WON · ${o.l} LOST`; return; }
       const r = records[level];
       recordEl.textContent = `${LEVELS[level].name} RECORD: ${r.w} WON · ${r.l} LOST · LONGEST RALLY ${api.store.get('rally', 0)}`;
     }
@@ -158,9 +168,11 @@ export default {
     }
 
     function update(dt) {
-      // you
-      if (keys.up || keys.down) { pointerY = null; you.y = Math.max(0, Math.min(H - PH, you.y + (keys.down - keys.up) * 380 * dt)); }
-      else if (pointerY != null) movePaddle(you, pointerY, 1400, dt);
+      // you (online: whichever paddle is yours)
+      const me = mine();
+      if (keys.up || keys.down) { pointerY = null; me.y = Math.max(0, Math.min(H - PH, me.y + (keys.down - keys.up) * 380 * dt)); }
+      else if (pointerY != null) movePaddle(me, pointerY, 1400, dt);
+      if (onlineMode) { onlineUpdate(dt); return; }
       // computer: re-aims every `react` seconds, with some error
       const L = LEVELS[level];
       aimT -= dt;
@@ -219,12 +231,16 @@ export default {
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#2a2550';
       for (let y = 4; y < H; y += 16) ctx.fillRect(W / 2 - 2, y, 4, 8);
-      digit(Math.min(score.you, 9), W / 2 - 48, 16, 6, '#ff4fd8');
-      digit(Math.min(score.cpu, 9), W / 2 + 30, 16, 6, '#39f3ff');
-      // paddles: you (pink, left) and the computer (cyan, right)
-      ctx.fillStyle = '#ff4fd8';
+      digit(Math.min(myScore(), 9), W / 2 - 48, 16, 6, '#ff4fd8');
+      digit(Math.min(theirScore(), 9), W / 2 + 30, 16, 6, '#39f3ff');
+      // online as the guest, mirror the court so your paddle is on the left
+      const mirror = onlineMode && !amHost;
+      ctx.save();
+      if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+      // paddles: yours pink, the other cyan
+      ctx.fillStyle = mine() === you ? '#ff4fd8' : '#39f3ff';
       ctx.fillRect(16, Math.round(you.y), PW, PH);
-      ctx.fillStyle = '#39f3ff';
+      ctx.fillStyle = mine() === cpu ? '#ff4fd8' : '#39f3ff';
       ctx.fillRect(W - 16 - PW, Math.round(cpu.y), PW, PH);
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.fillRect(16, Math.round(you.y), 2, PH);
@@ -238,6 +254,7 @@ export default {
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(Math.round(ball.x), Math.round(ball.y), BALL, BALL);
+      ctx.restore();
       if (state === 'ready' || state === 'paused') {
         ctx.fillStyle = 'rgba(5,4,11,0.6)';
         ctx.fillRect(0, H / 2 + 24, W, 44);
@@ -256,7 +273,7 @@ export default {
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture?.(e.pointerId);
       pointerY = toCourtY(e);
-      if (state === 'ready' || state === 'paused') go();
+      if (!onlineMode && (state === 'ready' || state === 'paused')) go();
     });
     canvas.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse' || e.buttons || e.pressure > 0) pointerY = toCourtY(e);
@@ -264,6 +281,7 @@ export default {
     const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
     function onKey(e) {
       if (e.target.closest?.('input, textarea') || !document.querySelector('.overlay[hidden]')) return;
+      if (onlineMode && (e.code === 'KeyP' || e.code === 'Space')) return;
       if (e.type === 'keydown' && e.code === 'KeyP') { pause(); return; }
       if (e.code === 'Space') {
         if (e.target.closest?.('button')) return;
@@ -282,6 +300,9 @@ export default {
     stage.querySelector('.toolbar').addEventListener('click', (e) => {
       const b = e.target.closest('[data-level]');
       if (!b) return;
+      b.blur();
+      if (b.dataset.level === 'online') { goOnline(); return; }
+      if (onlineMode) { online.leave(true); onlineMode = false; }
       level = b.dataset.level;
       api.store.set('level', level);
       api.sfx('coin');
@@ -289,14 +310,157 @@ export default {
       newMatch();
     });
     function onHide(e) {
+      if (onlineMode) { keys.up = keys.down = false; return; } // the match goes on
       if (state === 'running' && (e.type === 'blur' || document.hidden)) { keys.up = keys.down = false; pause(); }
+    }
+
+    // ---------- online ----------
+    // Each device judges hits and misses at ITS OWN paddle only, then tells the
+    // other: 'hit' (new ball path), 'point' (guest missed). Between messages
+    // both move the ball the same way. Paddles are sent ~20 times a second.
+    // The host writes every point to the room (H / G), so a refresh keeps the score.
+    let frozen = false, frozenT = 0, pointLock = false;
+    function onlineUpdate(dt) {
+      movePaddle(theirs(), remoteY + PH / 2, 1600, dt);
+      padSent += dt;
+      if (padSent > 0.05 && Math.abs(mine().y - lastPadY) > 0.5) { padSent = 0; lastPadY = mine().y; online.broadcast('pad', { y: Math.round(mine().y * 10) / 10 }); }
+      if (wait > 0) {
+        wait -= dt;
+        if (wait <= 0 && amHost) hostServe();
+        return;
+      }
+      if (frozen) {
+        // the host waits a moment for the guest's word on its own goal; if
+        // none comes (message lost), the ball really did go past
+        frozenT += dt;
+        if (amHost && ball.x > W && frozenT > 1.5) hostPoint('H');
+        return;
+      }
+      frozenT = 0;
+      if (!ball.vx && !ball.vy) return;
+      ball.trail.push({ x: ball.x, y: ball.y });
+      if (ball.trail.length > 6) ball.trail.shift();
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      if (ball.y < 0) { ball.y = -ball.y; ball.vy = Math.abs(ball.vy); api.sfx('click'); }
+      if (ball.y > H - BALL) { ball.y = 2 * (H - BALL) - ball.y; ball.vy = -Math.abs(ball.vy); api.sfx('click'); }
+      const youX = 16;
+      const cpuX = W - 16 - PW;
+      if (amHost && ball.vx < 0 && ball.x <= youX + PW && ball.x >= youX - BALL && ball.y + BALL >= you.y && ball.y <= you.y + PH) {
+        ball.x = youX + PW; hitPaddle(you, 1); sendBall('hit');
+      } else if (!amHost && ball.vx > 0 && ball.x + BALL >= cpuX && ball.x <= cpuX + PW && ball.y + BALL >= cpu.y && ball.y <= cpu.y + PH) {
+        ball.x = cpuX - BALL; hitPaddle(cpu, -1); sendBall('hit');
+      }
+      if (ball.x < -BALL * 2) {
+        if (amHost) hostPoint('G'); else frozen = true; // the host decides its own goal
+      } else if (ball.x > W + BALL) {
+        if (!amHost) { frozen = true; online.broadcast('point', { s: 'H' }); } else frozen = true;
+      }
+    }
+    function sendBall(ev) {
+      online.broadcast(ev, { x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy, speed: ball.speed, rally });
+    }
+    function hostServe() {
+      const a = Math.random() * 0.8 - 0.4;
+      ball.vx = Math.cos(a) * ball.speed * serveTo;
+      ball.vy = Math.sin(a) * ball.speed;
+      frozen = false;
+      pointLock = false;
+      sendBall('serve');
+      api.sfx('coin');
+    }
+    function hostPoint(s) {
+      if (!amHost || state !== 'running' || pointLock) return;
+      pointLock = true;
+      frozen = true;
+      online.send(s);
+      applyPoint(s);
+    }
+    function applyPoint(s) {
+      if (s === 'H') score.you++; else score.cpu++;
+      api.setScore(`${myScore()} - ${theirScore()}`);
+      const iScored = (s === 'H') === amHost;
+      api.sfx(iScored ? 'score' : 'hit');
+      serveTo = s === 'H' ? 1 : -1;
+      if (score.you >= TO_WIN || score.cpu >= TO_WIN) { endOnline(); return; }
+      resetBall();
+      frozen = false;
+      wait = 0.9;
+    }
+    function endOnline() {
+      state = 'over';
+      cancelAnimationFrame(raf);
+      draw();
+      api.setStatus('');
+      const won = myScore() > theirScore();
+      online.finish(won ? 'YOU WIN!' : 'FRIEND WINS', won ? 'win' : 'loss', [`${myScore()} - ${theirScore()}`]);
+      showRecord();
+    }
+    function onMessage(ev, p) {
+      if (!onlineMode || !p) return;
+      if (ev === 'pad' && Number.isFinite(p.y)) remoteY = Math.max(0, Math.min(H - PH, p.y));
+      else if ((ev === 'hit' || ev === 'serve' || ev === 'sync') && [p.x, p.y, p.vx, p.vy].every(Number.isFinite)) {
+        // a sane speed only, then take the sender's ball
+        const sp = Math.hypot(p.vx, p.vy);
+        if (sp > MAX_SPEED * 1.1) return;
+        Object.assign(ball, { x: p.x, y: p.y, vx: p.vx, vy: p.vy, speed: Math.min(MAX_SPEED, p.speed || sp) });
+        rally = p.rally || 0;
+        frozen = false;
+        wait = 0;
+        if (ev === 'serve') pointLock = false;
+        if (ev === 'hit') api.sfx('blip');
+      } else if (ev === 'point' && amHost && p.s === 'H') hostPoint('H');
+    }
+    const online = onlineMatch(api, {
+      game: 'volley',
+      onStart({ amHost: host, moves }) {
+        onlineMode = true;
+        amHost = host;
+        cancelAnimationFrame(raf);
+        stage.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === 'online')));
+        you = { y: H / 2 - PH / 2 };
+        cpu = { y: H / 2 - PH / 2 };
+        remoteY = H / 2 - PH / 2;
+        score = { you: 0, cpu: 0 };
+        for (const m of moves) { if (m.move === 'H') score.you++; else if (m.move === 'G') score.cpu++; }
+        serveTo = moves.length && moves[moves.length - 1].move === 'G' ? -1 : 1;
+        resetBall();
+        frozen = false;
+        pointLock = false;
+        api.setScore(`${myScore()} - ${theirScore()}`);
+        showRecord();
+        api.setStatus(`ONLINE · first to ${TO_WIN}`);
+        if (score.you >= TO_WIN || score.cpu >= TO_WIN) { draw(); return; }
+        state = 'running';
+        wait = amHost ? 1.2 : 0;
+        last = performance.now();
+        raf = requestAnimationFrame(loop);
+      },
+      onMove(move) {
+        if (amHost || !/^[HG]$/.test(move)) return false; // only the host writes points
+        frozen = true;
+        applyPoint(move);
+        return true;
+      },
+      onMessage,
+      onPeer(here) { if (here && amHost && onlineMode) sendBall('sync'); },
+      onExit() { onlineMode = false; stage.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === level))); newMatch(); },
+    });
+    function goOnline() {
+      cancelAnimationFrame(raf);
+      state = 'over';
+      onlineMode = true;
+      stage.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === 'online')));
+      api.setStatus('');
+      online.open();
     }
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('blur', onHide);
 
-    newMatch();
+    if (api.room) { newMatch(); goOnlineJoin(); } else newMatch();
+    function goOnlineJoin() { state = 'over'; onlineMode = true; online.join(api.room); }
     return {
-      restart() { newMatch(); },
+      restart() { if (onlineMode) return; newMatch(); },
       destroy() {
         cancelAnimationFrame(raf);
         state = 'over';
@@ -309,7 +473,10 @@ export default {
         get state() { return state; }, get score() { return { ...score }; }, get ball() { return { ...ball }; },
         get you() { return you.y; }, get cpu() { return cpu.y; }, get level() { return level; }, get records() { return records; },
         get rally() { return rally; },
-        go, point,
+        go, point, online, get onlineMode() { return onlineMode; }, get amHost() { return amHost; },
+        get serving() { return wait > 0 || (!ball.vx && !ball.vy) || frozen; },
+        /** Online: send the ball past MY goal, as if I missed. */
+        missMine() { if (amHost) Object.assign(ball, { x: -40, y: H / 2, vx: -300, vy: 0 }); else Object.assign(ball, { x: W + 40, y: H / 2, vx: 300, vy: 0 }); frozen = false; wait = 0; },
         /** Send the ball straight at the computer's goal, away from its paddle. */
         aimPastCpu() { cpu.y = 0; ball.x = W - 60; ball.y = H - 20; ball.vx = 600; ball.vy = 0; wait = 0; },
         /** Send the ball at your paddle's middle. */

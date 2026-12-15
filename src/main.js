@@ -28,14 +28,15 @@ function route() {
     cleanup = null;
   }
   const hash = isRoute(location.hash) ? location.hash : '';
-  const m = hash.match(/^#\/play\/([\w-]+)\/?$/);
+  // '#/play/<id>' or a room link '#/play/<id>/<ROOMCODE>'
+  const m = hash.match(/^#\/play\/([\w-]+)(?:\/([A-HJ-NP-Z2-9]{8}))?\/?$/);
   const game = m ? getGame(m[1]) : null;
   const isPortal = !hash || hash === '#' || hash === '#/';
   window.scrollTo(0, 0);
   document.body.classList.toggle('is-portal', isPortal);
   if (game) {
     setMeta(`${game.title} · em.million.`, `${game.description} Play ${game.title} free in your browser on em.million.`);
-    cleanup = renderGamePage(app, game);
+    cleanup = renderGamePage(app, game, m[2] || null);
   } else if (isPortal) {
     setMeta(SITE_TITLE, SITE_DESC);
     cleanup = renderPortal(app);

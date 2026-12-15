@@ -39,7 +39,14 @@ jobs:
           echo "SITE_URL=https://${owner}.github.io/${repo}" >> "$GITHUB_ENV"
           echo "BASE_PATH=/${repo}/" >> "$GITHUB_ENV"
 
+      # Online play: the project address and its publishable key. Both are
+      # public by design (they ship in the page); set them under repo Settings ->
+      # Secrets and variables -> Actions -> Variables. Without them the site
+      # builds fine and the ONLINE buttons say online play is off.
       - name: Build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
         run: |
           echo "Building for $SITE_URL (base $BASE_PATH)"
           npm run build

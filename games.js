@@ -30,6 +30,7 @@ export const games = [
   },
   {
     id: 'chess',
+    online: true,
     title: 'Chess',
     category: 'Board',
     description: 'Take on the house engine. Three levels, every rule included.',
@@ -88,6 +89,7 @@ export const games = [
   },
   {
     id: 'connect-four',
+    online: true,
     title: 'Connect Four',
     category: 'Board',
     description: 'Drop discs and line up four before the computer does.',
@@ -133,6 +135,7 @@ export const games = [
   },
   {
     id: 'tic-tac-toe',
+    online: true,
     title: 'Tic-Tac-Toe',
     category: 'Board',
     description: 'Three in a row. Beat the computer on Easy, survive it on Hard, or play a friend.',
@@ -184,6 +187,7 @@ export const games = [
   },
   {
     id: 'checkers',
+    online: true,
     title: 'Checkers',
     category: 'Board',
     description: 'Jump, capture and crown kings. Play the computer on Easy or Hard, or a friend.',
@@ -205,6 +209,7 @@ export const games = [
   },
   {
     id: 'volley',
+    online: true,
     title: 'Volley',
     category: 'Arcade',
     description: 'A two-paddle ball duel. Beat the computer to 7 on Easy, Medium or Hard.',

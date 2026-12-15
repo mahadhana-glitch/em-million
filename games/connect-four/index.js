@@ -1,5 +1,6 @@
 // Connect Four vs. the computer (minimax with alpha-beta pruning).
 import './style.css';
+import { onlineMatch } from '../../src/online/match.js';
 
 const COLS = 7;
 const ROWS = 6;
@@ -95,6 +96,7 @@ export default {
     'Click or tap a column (or use the arrow keys and Enter) to drop a disc.',
     'Line up four of your discs across, up and down, or on a diagonal to win.',
     'Who goes first switches every game. Pick EASY, NORMAL or HARD.',
+    'ONLINE makes a room: send the link to a friend. You see your discs in blue, theirs in yellow.',
   ],
   mount(stage, api) {
     let level = api.store.get('level', 'normal');
@@ -105,6 +107,7 @@ export default {
     stage.innerHTML = `
       <div class="toolbar" role="group" aria-label="Difficulty">
         ${Object.keys(LEVELS).map((k) => `<button type="button" class="px-btn" data-level="${k}" aria-pressed="${k === level}">${k}</button>`).join('')}
+        <button type="button" class="px-btn" data-level="online" aria-pressed="false">ONLINE</button>
       </div>
       <div class="c4-wrap">
         <div class="c4-cols" role="group" aria-label="Drop a disc">
@@ -119,7 +122,12 @@ export default {
 
     let board, turn, over, cpuFirst = api.store.get('cpuFirst', false), thinkTimer, lastDrop;
 
-    function showRecord() { api.setScore(`W${record.w} L${record.l} D${record.d}`); }
+    let onlineMode = false;
+    let replaying = false;
+    function showRecord() {
+      const r = onlineMode ? online.record() : record;
+      api.setScore(`W${r.w} L${r.l} D${r.d}`);
+    }
 
     function reset() {
       clearTimeout(thinkTimer);
@@ -140,12 +148,13 @@ export default {
         el.style.setProperty('--fall', Math.floor(i / COLS) + 1);
         el.setAttribute('aria-label', v === YOU ? 'Blue disc' : v === CPU ? 'Yellow disc' : 'Empty');
       });
-      colBtns.forEach((b, c) => { b.disabled = over || turn !== YOU || dropRow(board, c) < 0; });
+      colBtns.forEach((b, c) => { b.disabled = over || turn !== YOU || dropRow(board, c) < 0 || (onlineMode && !online.started); });
     }
 
     function play(c, who) {
       const r = dropRow(board, c);
       if (r < 0) return false;
+      if (onlineMode && who === YOU && !replaying) online.send(String(c));
       board[r * COLS + c] = who;
       lastDrop = r * COLS + c;
       api.sfx('drop');
@@ -154,7 +163,8 @@ export default {
       if (board.every(Boolean)) return end('draw');
       turn = who === YOU ? CPU : YOU;
       render();
-      if (turn === CPU) scheduleCpu();
+      if (onlineMode) api.setStatus(turn === YOU ? 'Your turn' : "Friend's turn");
+      else if (turn === CPU) scheduleCpu();
       else api.setStatus('Your turn');
       return true;
     }
@@ -170,6 +180,13 @@ export default {
 
     function end(result, line = null) {
       over = true;
+      if (onlineMode) {
+        render(line);
+        api.setStatus('');
+        online.finish(result === 'win' ? 'YOU WIN!' : result === 'loss' ? 'FRIEND WINS' : "IT'S A DRAW", result);
+        showRecord();
+        return true;
+      }
       if (result === 'win') record.w++; else if (result === 'loss') record.l++; else record.d++;
       api.store.set('record', record);
       cpuFirst = !cpuFirst;
@@ -219,6 +236,8 @@ export default {
     stage.querySelector('.toolbar').addEventListener('click', (e) => {
       const b = e.target.closest('[data-level]');
       if (!b) return;
+      if (b.dataset.level === 'online') { goOnline(); return; }
+      if (onlineMode) { online.leave(true); onlineMode = false; }
       level = b.dataset.level;
       api.store.set('level', level);
       stage.querySelectorAll('[data-level]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -227,13 +246,51 @@ export default {
       reset();
     });
 
-    reset();
+    // ---- online ----
+    const online = onlineMatch(api, {
+      game: 'connect-four',
+      onStart({ meFirst, moves }) {
+        onlineMode = true;
+        clearTimeout(thinkTimer);
+        pressed('online');
+        board = new Array(ROWS * COLS).fill(0);
+        over = false;
+        lastDrop = -1;
+        turn = meFirst ? YOU : CPU;
+        replaying = true;
+        for (const m of moves) play(Number(m.move), m.mine ? YOU : CPU);
+        replaying = false;
+        showRecord();
+        render();
+        if (!over) api.setStatus(turn === YOU ? 'Your turn' : "Friend's turn");
+      },
+      onMove(move) {
+        const c = Number(move);
+        if (!/^[0-6]$/.test(move) || over || turn !== CPU || dropRow(board, c) < 0) return false;
+        return play(c, CPU);
+      },
+      onExit() { onlineMode = false; pressed(level); reset(); },
+    });
+    function pressed(k) { stage.querySelectorAll('[data-level]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.level === k))); }
+    function goOnline() {
+      clearTimeout(thinkTimer);
+      onlineMode = true;
+      pressed('online');
+      board = new Array(ROWS * COLS).fill(0);
+      over = true;
+      render();
+      showRecord();
+      api.setStatus('');
+      online.open();
+    }
+
+    if (api.room) { onlineMode = true; pressed('online'); board = new Array(ROWS * COLS).fill(0); over = true; render(); online.join(api.room); } else reset();
     return {
-      restart: reset,
+      restart() { if (onlineMode) return; reset(); },
       destroy() { over = true; clearTimeout(thinkTimer); },
       debug: {
         get board() { return board; }, get over() { return over; }, get turn() { return turn; },
-        humanMove,
+        humanMove, online, get onlineMode() { return onlineMode; },
       },
     };
   },
