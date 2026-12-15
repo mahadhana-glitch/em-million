@@ -8,7 +8,11 @@
 //   - a small typo (1 letter; 2 in long words) is forgiven only when exactly
 //     one answer is that close.
 // Anything else is "not on the list" and is never scored, stored or shown.
-import { RAW } from './prompts.js';
+import { RAW as FIRST } from './prompts.js';
+import { MORE } from './more/index.js';
+
+/** The whole bank: the first 161 prompts, then the rest (src/crowd/more/). */
+export const RAW = [FIRST, ...MORE].join('\n\n');
 
 const FILLER = new Set(['a', 'an', 'the', 'my', 'your', 'some', 'our']);
 
@@ -79,9 +83,19 @@ export function parseBank(raw = RAW) {
       answers.push(canon);
       variants[canon] = [canon, ...alts];
     }
-    const keys = new Map();
-    for (const a of answers) for (const v of variants[a]) keys.set(keyOf(v), a);
-    prompts.push({ id: m[1], text: m[2], top: field('top'), answers, variants, keys });
+    // the spelling lookup is built the first time a prompt is played, so a
+    // big bank costs almost nothing to load
+    let keys = null;
+    prompts.push({
+      id: m[1], text: m[2], top: field('top'), answers, variants,
+      get keys() {
+        if (!keys) {
+          keys = new Map();
+          for (const a of answers) for (const v of variants[a]) keys.set(keyOf(v), a);
+        }
+        return keys;
+      },
+    });
   }
   return prompts;
 }

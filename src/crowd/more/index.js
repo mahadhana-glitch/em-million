@@ -1,0 +1,51 @@
+// The rest of the Same Brain / Oddball prompt bank, in batches. Same format
+// as ../prompts.js. Add new prompts to a batch (or a new NN-name.js file
+// listed here), then run npm run check:crowd and npm run build:crowd-rotation.
+import { RAW as B01 } from './01-rhymes.js';
+import { RAW as B02 } from './02-letters.js';
+import { RAW as B03 } from './03-colors-words.js';
+import { RAW as B04 } from './04-places.js';
+import { RAW as B05 } from './05-doing.js';
+import { RAW as B06 } from './06-properties.js';
+import { RAW as B07 } from './07-has.js';
+import { RAW as B08 } from './08-verbs.js';
+import { RAW as B09 } from './09-food.js';
+import { RAW as B10 } from './10-animals.js';
+import { RAW as B11 } from './11-people.js';
+import { RAW as B12 } from './12-home.js';
+import { RAW as B13 } from './13-school-sports.js';
+import { RAW as B14 } from './14-life.js';
+import { RAW as B15 } from './15-seasons.js';
+import { RAW as B16 } from './16-geo-words.js';
+import { RAW as B17 } from './17-compound.js';
+import { RAW as B18 } from './18-fun.js';
+import { RAW as B19 } from './19-letters2.js';
+import { RAW as B20 } from './20-places2.js';
+import { RAW as B21 } from './21-reasons.js';
+import { RAW as B22 } from './22-actions.js';
+import { RAW as B23 } from './23-travel-kitchen.js';
+import { RAW as B24 } from './24-rhymes2.js';
+import { RAW as B25 } from './25-food2.js';
+import { RAW as B26 } from './26-kinds.js';
+import { RAW as B27 } from './27-everyday.js';
+import { RAW as B28 } from './28-science.js';
+import { RAW as B29 } from './29-more-things.js';
+import { RAW as B30 } from './30-people2.js';
+import { RAW as B31 } from './31-misc.js';
+import { RAW as B32 } from './32-animals2.js';
+import { RAW as B33 } from './33-holidays2.js';
+import { RAW as B34 } from './34-words4.js';
+import { RAW as B35 } from './35-places3.js';
+import { RAW as B36 } from './36-verbs2.js';
+import { RAW as B37 } from './37-food3.js';
+import { RAW as B38 } from './38-properties2.js';
+import { RAW as B39 } from './39-mix2.js';
+import { RAW as B40 } from './40-mix3.js';
+import { RAW as B41 } from './41-mix4.js';
+import { RAW as B42 } from './42-mix5.js';
+import { RAW as B43 } from './43-mix6.js';
+import { RAW as B44 } from './44-mix7.js';
+import { RAW as B45 } from './45-mix8.js';
+import { RAW as B46 } from './46-mix9.js';
+
+export const MORE = [B01, B02, B03, B04, B05, B06, B07, B08, B09, B10, B11, B12, B13, B14, B15, B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B26, B27, B28, B29, B30, B31, B32, B33, B34, B35, B36, B37, B38, B39, B40, B41, B42, B43, B44, B45, B46];
