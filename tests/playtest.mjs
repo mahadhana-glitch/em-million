@@ -749,7 +749,7 @@ check(`portal ${games.length} cards`, (await page.$$eval('.card', e => e.length)
   const meta = await page.$eval('meta[name="description"]', e => e.content);
   const html = await (await fetch(BASE)).text(); // as served, before the app replaces <main>
   check(`homepage description lists all ${games.length} games`, games.every((x) => meta.includes(x.title)) && meta.includes(`${games.length} little`), meta);
-  check('no-JavaScript fallback lists every game', games.every((x) => html.includes(`<strong>${x.title.replace('&', '&amp;')}</strong>`)));
+  check('no-JavaScript fallback lists every game', games.every((x) => html.includes(`<strong>${x.title}</strong>`)));
   check('footer privacy note', (await txt('.site-footer')).includes(games.some((x) => x.online) ? 'online rooms' : 'scores live only in this browser'), await txt('.site-footer'));
 }
 check('portal card shows hi-score', (await page.$$eval('.card-hi', e => e.map(x => x.textContent).join('|'))).includes('000010'));

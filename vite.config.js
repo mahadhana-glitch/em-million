@@ -48,7 +48,7 @@ export function siteText() {
       ${categories.map((c) => {
         const list = games.filter((g) => g.category === c);
         if (!list.length) return '';
-        return `<h2>${esc(c)}</h2><ul>${list.map((g) => `<li><strong>${esc(g.title)}</strong>: ${esc(g.description)}</li>`).join('')}</ul>`;
+        return `<h2>${esc(c)}</h2><p>${list.map((g) => `<strong>${esc(g.title)}</strong>`).join(' &middot; ')}</p>`;
       }).join('\n      ')}
     </div>`,
   };
