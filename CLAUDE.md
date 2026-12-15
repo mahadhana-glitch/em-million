@@ -61,3 +61,4 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 - Simon
 - A typing test
 - Daily puzzle stats, which is next on the backlog
+- Two games based on "Krillion" (planned 2026-12-15): one close to it, one its inverse. Both get original names and looks; details still to come from the user.
