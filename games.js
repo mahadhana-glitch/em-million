@@ -16,7 +16,7 @@
 //   variants     optional list of [key, label] pairs when a game keeps a
 //                separate best per mode (e.g. difficulty)
 
-export const categories = ['Arcade', 'Puzzle', 'Word', 'Board', 'Casual'];
+export const categories = ['Arcade', 'Puzzle', 'Word', 'Board', 'Cards', 'Casual'];
 
 export const games = [
   {
@@ -160,5 +160,17 @@ export const games = [
     highScore: true,
     scoreLabel: 'AVG MS',
     scoreOrder: 'asc',
+  },
+  {
+    id: 'solitaire',
+    title: 'Solitaire',
+    category: 'Cards',
+    description: 'Classic Klondike. Draw 1 or 3, build four suits from ace to king.',
+    color: '#2ee6a6',
+    highScore: true,
+    scoreLabel: 'TIME',
+    scoreOrder: 'asc',
+    scoreFormat: 'time',
+    variants: [['1', 'DRAW 1'], ['3', 'DRAW 3']],
   },
 ];
