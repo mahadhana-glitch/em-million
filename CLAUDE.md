@@ -6,7 +6,9 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 - Never use the names Wordle, Connections, Strands, Spangram, Asteroids, Pong, Tetris or "tetromino", or any NYT or Atari branding. All art is original, drawn in code.
 - Same Brain and Oddball never reference Krillion, Noillirk, Crowdict, Family Feud or krill (names, art or themes); `npm run check:crowd` scans the prompt bank for them.
 - Play-test before committing: `npm run dev`, then `npm run playtest -- http://localhost:<port>/` (zero console errors). After a deploy, `npm run livetest` checks the live site.
-- Keep Lighthouse at 100 and keep reduced-motion behavior.
+- Keep Lighthouse at 100 in **both themes** (light and dark; accessibility and contrast included) and keep reduced-motion behavior.
+- **Never hard-code a color.** Use the tokens in `src/styles.css` or a game's own custom properties (dark on `:root`, light on `:root[data-theme='light']`); text on a solid accent fill uses `--on-c`; glows multiply by `--glow`. Canvas games read colors from `src/theme.js` (`readColors`, `cssVar`, `glowLevel`) and repaint on `onThemeChange`. Every game in `games.js` needs a `light` color. `npm run check:theme` enforces AA contrast and no literal colors in CSS.
+- Check every changed page in both themes (the play-test loads every page in light and dark, CRT on and off).
 - After finishing any feature, update this file if anything here changed.
 - Commit in logical steps. Push only when asked: `git -c credential.helper='!/opt/homebrew/bin/gh auth git-credential' push origin main`.
 
@@ -25,6 +27,8 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 
 ### Look and naming
 - **Theme:** the site started bright and playful and switched early on to **retro arcade**. The pink and cyan dots are the signature motif.
+- **Light theme** (2026-12-15), because some visitors found the dark theme hard on their eyes: "arcade in daylight", warm cabinet beige (`#f3ead8`) with dark ink and deeper versions of every accent and game color (4.5:1 or better). Not plain white, not pale blue-grey. Theme toggle: AUTO (follows the device, the default), LIGHT, DARK. Separate CRT effects toggle: ON, SOFT, OFF (scanlines, glow, blinking); default SOFT in light, ON in dark, OFF with reduced motion. Both are remembered (`em.million.theme`, `em.million.crt`) and applied by the `<head>` script before the first paint, which must stay in step with `src/theme.js` and `public/404.html`. In light mode the hero flower is ink on paper with no glow.
+- Physical objects look the same in both themes: playing cards, the chess board, Mole Bonk's lawn, the Reaction pads, 2048's tiles, checkers pieces. The favicon keeps its own dark tile (it shows on light and dark tabs); the share image stays dark.
 - **Hero:** the text-cell flower (a "peony" made of the letters of "em.million.", in site pink and neon green), merged with the daily featured game.
 - **Original names** instead of famous ones: Fiver, Grouped, Wordtrail, Rockblast, Mole Bonk (not "Whack-a-Mole", too close to the "Whac-A-Mole" trademark), Volley, Stackfall. Any new clone-style game gets an original name *and* an original look.
 
@@ -62,6 +66,7 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
   - Practice can't spoil an upcoming daily.
   - `check:crowd` also rejects alcohol words and brand names.
   - Drift check added. It found the `crowd_submit` migration had been edited after it was applied; the file was restored and the fix recorded as a new migration.
+- **2026-12-15:** Light theme and CRT effects setting (see Look and naming). Every color moved to custom properties; canvas games repaint on a theme switch. On phones the header toggles are icon-only. Placeholder text raised to AA in the dark theme too. In light mode a game's largest text can be its own content rather than the glowing title, so Same Brain and Oddball now draw their intro card at once and fetch the prompt bank only after it has painted (Lighthouse counts any request started before that paint).
 
 ### Future ideas (not started)
 - FreeCell and Spider, reusing `src/cards/`

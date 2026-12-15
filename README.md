@@ -53,6 +53,7 @@ npm run build:wordtrail    # Wordtrail: regenerate boards (+ bonus dictionary) f
 npm run check:wordtrail    # Wordtrail: verify every shipped board (--show N prints one)
 npm run build:sudoku       # Sudoku: regenerate the 3 x 365 puzzle bank (seeded)
 npm run check:sudoku       # Sudoku: every puzzle has exactly one solution and the right difficulty
+npm run check:theme        # light and dark themes: AA contrast for every text color and game color, no hard-coded colors in CSS
 npm run check:crowd        # Same Brain / Oddball: 800+ prompts, top 10s on their lists, no ambiguous answers or repeated questions,
                            #   no daily repeat within 60 days, practice never touches the next 60 days' dailies
 npm run build:crowd-rotation # Same Brain / Oddball: add new prompts to the end of the daily rotation (never reorders it)
@@ -61,6 +62,8 @@ npm run check:drift        # read-only: compare the live database with supabase/
 ```
 
 Card games share `src/cards/` (deck and seeded shuffle, card faces, drag-or-tap controller), so FreeCell or Spider only need their own rules file. The homepage's meta description, the no-JavaScript game list and the footer privacy note are generated from `games.js` at build time (see `siteText()` in `vite.config.js`).
+
+The play-test also checks both themes: the saved theme is applied before the app's code runs, AUTO follows the device, the theme and CRT toggles cycle and are remembered, CRT OFF removes scanlines, glow and blinking, a canvas game repaints when the theme changes, and every page (the 404s included) loads in light and dark, CRT on and off, with no console errors. `npm run livetest` repeats the theme checks on the built site, including that the right colors are painted before the app's code runs.
 
 With a `.env` (see Online play below), the play-test also plays every online game between two separate browsers against the real database: pairing from the link, moves, wins on both screens, rematch, a refresh mid-game, a friend leaving, and a rule-breaking move being stopped. After a deploy, `npm run livetest` checks the live site with real clicks: every page loads, and two browsers play online Tic-Tac-Toe and Volley against each other. `npm run check:online` checks the database rules: a third person can't read, join, move in or listen to someone else's room, and the word games' answers can only be added once, only from the list, never read one by one. The play-test also runs Same Brain and Oddball live (on test-only prompts, so real counts are untouched) and with the database blocked (the offline path). Both reuse saved test sign-ins (in `node_modules/.cache`), because Supabase allows 30 new anonymous sign-ins an hour per network.
 
@@ -108,7 +111,8 @@ src/
   cards/            shared card-game code (deck, faces, drag-or-tap)
   online/           Supabase client and link-only rooms
   crowd/            the daily word games' prompt bank, matching, schedule, scoring and answer counts
-  styles.css        the arcade look
+  styles.css        the arcade look: every color as a custom property, dark and light
+  theme.js          Auto / Light / Dark theme and CRT effects; lets canvas games read the theme's colors
 games/<id>/
   index.js          the game (loaded only when someone opens it)
   preview.js        16x12 pixel art for the game's card
@@ -158,13 +162,13 @@ games/<id>/
    | `api.overlay({ title, lines, button, onButton, extra })` / `api.hideOverlay()` | end-of-game screen |
    | `api.sfx(name)` | `click move flip blip eat hit brick score coin error boom lose win drop` |
    | `api.store.get(key, fallback)` / `api.store.set(key, value)` | saved settings, scoped to your game |
-   | `api.game` | this game's entry from `games.js` (color, title, ...) |
+   | `api.game` | this game's entry from `games.js` (title, ...); `api.game.color` is the color for the current theme |
 
-3. **Optional: add `games/<id>/preview.js`** for the card art. `c` stands for the game's color:
+3. **Optional: add `games/<id>/preview.js`** for the card art. `c` stands for the game's color. Use theme variables (`'var(--hi)'`, `'var(--pink)'`, `'var(--screen)'`, ...) so the art follows the light and dark themes:
 
    ```js
    export default {
-     palette: { w: '#ffffff' },
+     palette: { w: 'var(--hi)' },
      pixels: [ '................', '..cc..ww..cc....', /* 12 rows of 16 */ ],
    };
    ```
@@ -173,11 +177,11 @@ games/<id>/
 
    ```js
    { id: 'coin-flip', title: 'Coin Flip', category: 'Casual',
-     description: 'Call it in the air. How long can your streak go?', color: '#ff6bf0',
+     description: 'Call it in the air. How long can your streak go?', color: '#ff6bf0', light: '#af0ba5',
      highScore: true, scoreLabel: 'STREAK' },
    ```
 
-   The comment at the top of `games.js` lists every field (`scoreOrder: 'asc'` for "lower is better", `scoreFormat: 'time'`, `scorePad`, `variants`).
+   `light` is the same color, deeper, for the light theme: `npm run check:theme` says if it's too pale. The comment at the top of `games.js` lists every field (`scoreOrder: 'asc'` for "lower is better", `scoreFormat: 'time'`, `scorePad`, `variants`).
 
 That's it. The homepage, search, tabs, favorites, hi-score display and game page all pick up the new game automatically.
 
@@ -186,13 +190,15 @@ That's it. The homepage, search, tabs, favorites, hi-score display and game page
 - Remove anything you add to `window` or `document` in `destroy()`. The page is a single-page app, so leftover listeners keep running.
 - Canvas games: use the shared `game-canvas` class and give phones a way to play. The `.dpad` markup in `games/snake` shows up only on touch screens.
 - Use the CSS variable `--c` (the game's color) instead of hard-coding it.
+- **Colors and themes.** Never hard-code a color in CSS: use the shared tokens in `src/styles.css` (`--screen`, `--tile`, `--text`, `--hi`, `--muted`, `--pink`, `--cyan`, `--yellow`, ...), or define your own at the top of your `style.css` with a dark value on `:root` and a light one on `:root[data-theme='light']` (see any game). Text on a solid `--c` fill uses `--on-c`. Glows multiply by `--glow` (`0 0 calc(8px * var(--glow)) ...`) so CRT effects can soften or remove them. `npm run check:theme` enforces this.
+- **Canvas games** read colors with `readColors()` / `cssVar()` from `src/theme.js` while drawing, multiply `shadowBlur` by `glowLevel()`, and repaint in `api.onCleanup(onThemeChange(() => draw()))`. See `games/breakout`.
 - In dev mode the running game object is available as `window.__emGame`, which helps with debugging.
 
 ## The homepage hero
 
-The flower behind the hero is drawn on canvas from repeating text (`src/text-flower.js`). Its settings are in the `FLOWER` object at the top of `src/portal.js`: word (`'em.million.'`), petal and leaf colours, cell size, bloom duration, petal count and position. Every option is documented in the `SETTINGS` block at the top of `text-flower.js`.
+The flower behind the hero is drawn on canvas from repeating text (`src/text-flower.js`). Its settings are in the `FLOWER` object at the top of `src/portal.js` (and `FLOWER_LIGHT` for the light theme: ink letters on paper, no glow): word (`'em.million.'`), petal and leaf colours, cell size, bloom duration, petal count and position. Every option is documented in the `SETTINGS` block at the top of `text-flower.js`.
 
-- The canvas is decorative (`aria-hidden="true"`). The logo, tagline, featured game and PLAY button are real HTML on top of it (`z-index: 1`, with a dark fade behind the text side).
+- The canvas is decorative (`aria-hidden="true"`). The logo, tagline, featured game and PLAY button are real HTML on top of it (`z-index: 1`, with a fade in the page color behind the text side).
 - The bloom plays on the first homepage visit. Returning from a game shows it already open.
 - It is capped at 30 fps, pauses when the tab is hidden or the hero is scrolled away, uses bigger cells and fewer petals on phones, and shows one still, fully bloomed frame when reduced motion is on.
 
@@ -242,8 +248,9 @@ Both games ask "Name ..." prompts and score your answer against what other playe
 
 ## Notes
 
-- **Saved data** (hi-scores, favorites, mute, daily Fiver / Grouped / Wordtrail progress and streaks, today's Same Brain / Oddball answers and any waiting to be sent) lives in `localStorage` under keys starting with `em.million.`. If storage is blocked, everything still works for the current visit.
-- **Reduced motion:** all CSS animations and transitions are turned off when the system asks for reduced motion.
+- **Saved data** (hi-scores, favorites, mute, theme, CRT effects, daily Fiver / Grouped / Wordtrail progress and streaks, today's Same Brain / Oddball answers and any waiting to be sent) lives in `localStorage` under keys starting with `em.million.`. If storage is blocked, everything still works for the current visit.
+- **Reduced motion:** all CSS animations and transitions are turned off when the system asks for reduced motion, and CRT effects default to OFF.
+- **Themes:** the header has a theme toggle (AUTO follows the device's light or dark setting, the default; LIGHT; DARK) and a CRT effects toggle (ON, SOFT, OFF: scanlines, glow and blinking lights). CRT effects default to SOFT in light mode, ON in dark mode and OFF with reduced motion; both choices are remembered. A small script in the `<head>` of `index.html` (and `public/404.html`) applies them before the first paint, so the page never flashes the wrong theme, and sets the `theme-color` meta. The light theme ("arcade in daylight") is warm cabinet beige with dark ink and deeper accents, all at least 4.5:1. Playing cards, the chess board, Mole Bonk's lawn, the Reaction pads and 2048's tiles look the same in both themes. The favicon keeps its own dark tile, so it shows on light and dark tabs; the share image stays dark.
 - **Fiver words** are in `games/fiver/words.js`: 858 hand-picked answers (in a fixed shuffled order, so the daily word is the same for everyone) and about 13k accepted guesses built from a public-domain dictionary.
 - **Chess:** chess.js (BSD-2-Clause) handles the rules. The computer player is our own engine (`games/chess/engine.js`, alpha-beta search with its own fast move generator, verified with perft) and runs in a Web Worker so the page never freezes.
 - **Wordtrail's bonus dictionary** (`games/wordtrail/dict.js`, about 270 KB gzipped) is built from a public-domain word list and loads lazily, only on the Wordtrail page.
