@@ -9,8 +9,8 @@ A retro arcade game portal that runs in the browser. It's plain HTML, CSS and Ja
 | Fiver | Word | Daily five-letter word guessing game |
 | Grouped | Word | Sort 16 words into four hidden groups of four (daily + practice, 120 puzzles) |
 | Wordtrail | Word | Trace themed words through a 6×8 letter board; one trail word spans it edge to edge (daily + practice, 63 boards) |
-| Same Brain | Word | Name what most people would say: 10 daily prompts on a flipping game-show board, plus the Split Mind daily (one common, one rare answer) and practice |
-| Oddball | Word | Name what nobody else would: 7 daily prompts, rarity shown on a radar from Basic to Unheard of, plus practice |
+| Same Brain | Word | Name what most people would say: 6 daily prompts on a flipping game-show board, plus the Split Mind daily (one common, one rare answer) and practice |
+| Oddball | Word | Name what nobody else would: 5 daily prompts, rarity shown on a radar from Basic to Unheard of, plus practice |
 | Chess | Board | Play the computer (our own engine) |
 | Connect Four | Board | Drop discs, four in a row |
 | Tic-Tac-Toe | Board | Easy, Hard (never loses) or 2 players on one device |
@@ -53,8 +53,11 @@ npm run build:wordtrail    # Wordtrail: regenerate boards (+ bonus dictionary) f
 npm run check:wordtrail    # Wordtrail: verify every shipped board (--show N prints one)
 npm run build:sudoku       # Sudoku: regenerate the 3 x 365 puzzle bank (seeded)
 npm run check:sudoku       # Sudoku: every puzzle has exactly one solution and the right difficulty
-npm run check:crowd        # Same Brain / Oddball: 150+ prompts, top 10s on their lists, no ambiguous answers or repeated questions
-npm run build:crowd-sql    # Same Brain / Oddball: write a migration that syncs the database's answer lists with the prompts
+npm run check:crowd        # Same Brain / Oddball: 800+ prompts, top 10s on their lists, no ambiguous answers or repeated questions,
+                           #   no daily repeat within 60 days, practice never touches the next 60 days' dailies
+npm run build:crowd-rotation # Same Brain / Oddball: add new prompts to the end of the daily rotation (never reorders it)
+npm run build:crowd-sql    # Same Brain / Oddball: write a migration that adds new prompts' answers to the database (insert-only)
+npm run check:drift        # read-only: compare the live database with supabase/migrations (functions, tables, grants, policies, cron)
 ```
 
 Card games share `src/cards/` (deck and seeded shuffle, card faces, drag-or-tap controller), so FreeCell or Spider only need their own rules file. The homepage's meta description, the no-JavaScript game list and the footer privacy note are generated from `games.js` at build time (see `siteText()` in `vite.config.js`).
@@ -228,14 +231,14 @@ Tic-Tac-Toe, Connect Four, Chess, Checkers and Volley have an ONLINE button: it 
 
 Both games ask "Name ..." prompts and score your answer against what other players said: Same Brain rewards popular answers, Oddball rare ones.
 
-- **Prompts** are in `src/crowd/prompts.js`: each has an id, the prompt, an estimated top 10 and a long list of accepted answers, with spellings and plurals mapped to one answer (`ok: t rex=trex=tyrannosaurus`). Matching ignores case, spaces, punctuation and little words, accepts plurals and forgives a one-letter typo when only one answer is that close. `npm run check:crowd` checks the bank. After editing it, run `npm run build:crowd-sql` and `supabase db push` so the database accepts the same answers.
-- **Daily:** each day takes 22 prompts from a seeded shuffle of the bank (Same Brain 10, Oddball 7, Split Mind 5), so a prompt comes back about once a week and the three never share one on the same day. Practice uses other prompts and sends nothing.
+- **Prompts** are in `src/crowd/prompts.js` (the first 161) and `src/crowd/more/` (the rest, in themed batches listed in `more/index.js`), about 900 in all: each has an id, the prompt, an estimated top 10 and a long list of accepted answers, with spellings and plurals mapped to one answer (`ok: t rex=trex=tyrannosaurus`). Matching ignores case, spaces, punctuation and little words, accepts plurals and forgives a one-letter typo when only one answer is that close. `npm run check:crowd` checks the bank and the schedule. After adding prompts, run `npm run build:crowd-rotation`, `npm run build:crowd-sql` and `supabase db push` so they're scheduled and the database accepts their answers. Answer counts are keyed by prompt id and answer, so never rename or delete a prompt or answer that has been played; the SQL builder only ever adds rows.
+- **Daily:** a fixed rotation (`src/crowd/rotation.js`) is cut into days of 14 prompts (Same Brain 6, Oddball 5, Split Mind 3), the same for everyone, so the three never share one on the same day and a prompt comes back as a daily only after about 64 days (never within 60). The first days after launch (before day 350) keep their original 22-a-day schedule. Practice deals only prompts that aren't due as a daily in the next 60 days, so it can't spoil one, and sends nothing.
 - **Only list answers exist:** anything else gets NOT ON THE LIST and is never scored, stored or shown, so free text never needs moderating. The database refuses answers that aren't on the prompt's list too.
 - **What's stored:** one row per answer: day, prompt, kind (`common` for Same Brain, `rare` for Oddball / Split Mind's rare answer), answer and an anonymous browser id. Each browser can add one answer per prompt per day, at most 60 an hour, and only for recent days. Nobody can read single rows: the site only gets totals from `crowd_counts()`. After 7 days the browser id is cleared.
 - **Scoring:** Same Brain's board starts from the estimate and blends in real answers once a prompt has 25 (real counts never count for more than 90%). Oddball uses real counts, with the estimate counted as 40 make-believe early players. Your own answer is left out of the counts you're scored against.
 - **Offline:** Same Brain scores from the estimate. Oddball says SCORES WILL UPDATE LATER; the answers wait in this browser and are sent and scored on the next visit.
 - **Sharing** copies a plain-text pixel chart (█ and ·), with no emoji.
-- **Loading:** the prompt bank (about 35 KB gzipped) loads after the game page is on screen, and the Supabase client only when a round ends.
+- **Loading:** the prompt bank (about 150 KB gzipped) loads after the game page is on screen, and the Supabase client only when a round ends.
 
 ## Notes
 

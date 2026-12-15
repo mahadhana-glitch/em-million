@@ -16,7 +16,9 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 - **Legacy `anon` and `service_role` keys are turned OFF** (since 2026-12-15). Don't turn them back on, and don't write code that expects a JWT-style key (`eyJ…`).
 - The secret key (`server`, rolled 2026-12-15) is never used by the site. Never put it in the site, `.env`, the repo, logs or chat, and never print key listings: when the Management API is needed, print only key ids, names and types.
 - **Word-game answer counts** (Same Brain, Oddball): tables `crowd_prompts` (every accepted answer) and `crowd_answers` (one row per answer). Browsers add answers only through `crowd_submit()`, which skips repeats quietly, and read only totals through `crowd_counts()`; nobody can read single rows. Rules: answers must be on the prompt's list, one per prompt per day per browser, recent days only, 60 an hour. The hourly clean-up clears browser ids after 7 days and deletes test-prompt answers after a day.
-- **After editing `src/crowd/prompts.js`:** `npm run check:crowd`, then `npm run build:crowd-sql` and `supabase db push --remote=gzdbwtskncjaqkivkild --yes` (works without the database password), or the database will refuse the new answers.
+- **After adding prompts** (`src/crowd/prompts.js` or a batch in `src/crowd/more/`): `npm run build:crowd-rotation`, `npm run check:crowd`, then `npm run build:crowd-sql` and `supabase db push --remote=gzdbwtskncjaqkivkild --yes` (works without the database password), or the database will refuse the new answers.
+- **Never rename or delete a played prompt id or answer.** Answer counts are keyed by prompt id and answer across all days. `build:crowd-sql` only adds rows, and `build:crowd-rotation` only appends new ids to the end of the rotation.
+- **Drift:** `npm run check:drift` compares the live database (functions, tables, grants, policies, publication, cron) with `supabase/migrations`, read-only. It stands in for `supabase db diff`, which needs Docker. Never edit a migration that has been applied; add a new one.
 - Anonymous sign-ins are limited to 30 an hour per network. The tests reuse saved sign-ins in `node_modules/.cache`; a run of HTTP 429s means the limit was hit.
 
 ## Decisions and history
@@ -28,7 +30,7 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 
 ### How games work
 - **Daily puzzles** are the same for everyone that day, with a practice mode alongside.
-- **Daily word games** (Same Brain, Oddball; Split Mind is a Same Brain daily mode): 22 prompts a day from a seeded shuffle of the bank, split 10 / 7 / 5 so they never share a prompt. Only answers on a prompt's accepted list are scored, stored or shown; everything else is "NOT ON THE LIST", so there's no free text to moderate. Same Brain works offline from the estimates; Oddball holds scores ("SCORES WILL UPDATE LATER") and sends the waiting answers on the next visit. Shares are emoji-free block charts.
+- **Daily word games** (Same Brain, Oddball; Split Mind is a Same Brain daily mode): 14 prompts a day from a fixed rotation (`src/crowd/rotation.js`), split 6 / 5 / 3 so they never share a prompt. No prompt comes back as a daily within 60 days (about 900 prompts; the rotation repeats every ~64 days). Practice deals only prompts not due as a daily in the next 60 days. `npm run check:crowd` proves both for years ahead. Days before 350 keep the original 22-a-day schedule (10 / 7 / 5 on the first 161 prompts). Only answers on a prompt's accepted list are scored, stored or shown; everything else is "NOT ON THE LIST", so there's no free text to moderate. Same Brain works offline from the estimates; Oddball holds scores ("SCORES WILL UPDATE LATER") and sends the waiting answers on the next visit. Shares are emoji-free block charts.
 - **Cards** got its own category tab (2026-12-14). Shared card code lives in `src/cards/`, so FreeCell or Spider only need a rules file and a layout.
 
 ### Online play
@@ -55,6 +57,11 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
   - The secret key was rolled, and the legacy keys were turned off (rules in the Supabase section above).
 - **2026-12-15:** Wave 4: Same Brain (with the Split Mind daily) and Oddball, 161 original prompts, anonymous answer counts in Supabase.
   - Game pages now wait for the pixel font and two frames before fetching game code. That keeps the title's paint ahead of the download and lifted every game page, including Fiver, to Lighthouse 100.
+- **2026-12-15:** Wave 4 follow-ups.
+  - Daily counts cut to 6 / 5 / 3, and the bank grown to 908 prompts, so no daily repeats within 60 days; the fixed rotation starts on day 350 (2026-12-17).
+  - Practice can't spoil an upcoming daily.
+  - `check:crowd` also rejects alcohol words and brand names.
+  - Drift check added. It found the `crowd_submit` migration had been edited after it was applied; the file was restored and the fix recorded as a new migration.
 
 ### Future ideas (not started)
 - FreeCell and Spider, reusing `src/cards/`
