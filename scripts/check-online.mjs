@@ -128,6 +128,68 @@ await rpc(B, 'leave_room', { p_code: code });
 const gone = await A.sb.from('rooms').select('status').eq('code', code);
 check('leaving closes the room (the hourly cleanup then deletes it)', gone.data?.[0]?.status === 'closed', gone.error?.message || gone.data?.[0]?.status);
 
+
+// ---------- daily word games: answer counts ----------
+// A brand-new browser each run (one fresh anonymous sign-in), answering only
+// the test-only prompts, so real counts are never touched.
+{
+  const D = await (async () => {
+    const sb = createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await sb.auth.signInAnonymously();
+    if (error) throw new Error(`fresh sign-in: ${error.message}`);
+    return { sb, uid: data.user.id };
+  })();
+  const today = Math.round((new Date(new Date().toISOString().slice(0, 10)) - new Date('2026-01-01')) / 86400000);
+  const counts = async (who, ids, kind) => {
+    const { data, error } = await who.rpc('crowd_counts', { p_prompts: ids, p_kind: kind });
+    if (error) return { error: error.message };
+    const by = {};
+    for (const r of data) by[`${r.prompt}:${r.answer}`] = Number(r.n);
+    return { by };
+  };
+  const before = await counts(anon, ['test-01'], 'common');
+  check('anyone can read answer totals', !before.error, before.error || '');
+  const ins = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'test-01', kind: 'common', answer: 'alpha' }]);
+  check('a visitor can add an answer on the list', !ins.error, ins.error?.message || '');
+  const after = await counts(anon, ['test-01'], 'common');
+  check('the totals go up by one', (after.by['test-01:alpha'] || 0) === (before.by['test-01:alpha'] || 0) + 1 && (after.by['test-01:*'] || 0) === (before.by['test-01:*'] || 0) + 1,
+    `${before.by['test-01:alpha'] || 0} -> ${after.by['test-01:alpha'] || 0}`);
+  const again = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'test-01', kind: 'common', answer: 'bravo' }]);
+  check('only one answer set per prompt per day', again.error?.code === '23505', again.error?.message || 'accepted twice!');
+  const other = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'test-01', kind: 'rare', answer: 'zulu' }]);
+  check('…but the rare answer of Split Mind is its own set', !other.error, other.error?.message || '');
+  const free = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'test-02', kind: 'common', answer: 'hello world' }]);
+  check('free text that is not on the list is refused', !!free.error, free.error?.message || 'stored!');
+  const wrongPrompt = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'nope', kind: 'common', answer: 'alpha' }]);
+  check('answers to unknown prompts are refused', !!wrongPrompt.error, wrongPrompt.error?.message || 'stored!');
+  const oldDay = await D.sb.from('crowd_answers').insert([{ day: today - 30, prompt: 'test-02', kind: 'common', answer: 'alpha' }]);
+  check('answers for old days are refused', !!oldDay.error, oldDay.error?.message || 'stored!');
+  const spoof = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'test-03', kind: 'common', answer: 'alpha', player: A.uid }]);
+  check('nobody can answer as someone else', !!spoof.error, spoof.error?.message || 'stored!');
+  const read = await D.sb.from('crowd_answers').select('*');
+  check('nobody can read individual answers', !!read.error || read.data.length === 0, read.error?.message || `${read.data.length} rows!`);
+  const readList = await anon.from('crowd_prompts').select('*').limit(1);
+  check('the answer list table is not open either', !!readList.error || readList.data.length === 0, readList.error?.message || 'readable');
+  const upd = await D.sb.from('crowd_answers').update({ answer: 'bravo' }).eq('prompt', 'test-01').select();
+  const del = await D.sb.from('crowd_answers').delete().eq('prompt', 'test-01').select();
+  check('nobody can change or delete answers', (!!upd.error || !upd.data?.length) && (!!del.error || !del.data?.length), `${upd.error?.message} / ${del.error?.message}`);
+  const noAuth = await anon.from('crowd_answers').insert([{ day: today, prompt: 'test-04', kind: 'common', answer: 'alpha' }]);
+  check('signed-out visitors cannot add answers', !!noAuth.error, noAuth.error?.message || 'stored!');
+  // rate limit: 60 an hour. 2 stored so far (alpha, zulu); one big insert of 70 more must fail as a whole
+  const many = [];
+  for (let d = today - 1; d <= today + 1 && many.length < 70; d++) {
+    for (let i = 5; i <= 22 && many.length < 70; i++) {
+      for (const kind of ['common', 'rare']) if (many.length < 70) many.push({ day: d, prompt: `test-${String(i).padStart(2, '0')}`, kind, answer: 'alpha' });
+    }
+  }
+  const flood = await D.sb.from('crowd_answers').insert(many);
+  check('one big insert cannot get past the hourly limit', /too many/.test(flood.error?.message || ''), flood.error?.message || 'accepted!');
+  const fill = await D.sb.from('crowd_answers').insert(many.slice(0, 58));
+  const over = await D.sb.from('crowd_answers').insert([many[60]]);
+  check('the 61st answer in an hour is refused', !fill.error && /too many/.test(over.error?.message || ''), `${fill.error?.message || 'filled to 60'} / ${over.error?.message || 'accepted!'}`);
+  D.sb.realtime.disconnect();
+}
+
 for (const p of [A, B, C]) p.sb.realtime.disconnect();
 anon.realtime.disconnect();
 console.log(`\n${pass}/${pass + fail} checks passed`);

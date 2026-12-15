@@ -15,7 +15,9 @@
     "build:sudoku": "node scripts/build-sudoku.mjs",
     "check:sudoku": "node scripts/check-sudoku.mjs",
     "check:online": "node scripts/check-online.mjs",
-    "livetest": "node tests/livetest.mjs"
+    "livetest": "node tests/livetest.mjs",
+    "check:crowd": "node scripts/check-crowd.mjs",
+    "build:crowd-sql": "node scripts/build-crowd-sql.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
