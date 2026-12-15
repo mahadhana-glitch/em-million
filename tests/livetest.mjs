@@ -1,6 +1,8 @@
 // Checks the DEPLOYED site with real clicks only (the full play-test needs the
 // dev build's test hooks). Every page loads; then two separate browsers play
 // online Tic-Tac-Toe and Volley against each other on the live database.
+// Last, the light and dark themes: painted before the app's code runs (no
+// flash), and every page, the static 404 included, in both.
 //
 //   npm run livetest                      # https://mahadhana-glitch.github.io/em-million/
 //   npm run livetest -- <other base URL>
@@ -89,6 +91,50 @@ try {
   check('volley: a missed ball scores on both screens, mirrored', await until(async () => { const a = await sc(A), b = await sc(B); return a !== '0 - 0' && a.split(' - ').reverse().join(' - ') === b; }, 20000), `${await sc(A)} / ${await sc(B)}`);
   await A.goto(BASE, { waitUntil: 'networkidle0' });
   await B.goto(BASE, { waitUntil: 'networkidle0' });
+
+  // Themes on the built site. With the app's JavaScript blocked, only the
+  // <head> script can paint the saved theme, so its colors prove there's no
+  // flash of the wrong theme. Then every page loads in both themes.
+  const BG = { light: 'rgb(243, 234, 216)', dark: 'rgb(7, 6, 15)' };
+  const tb = await puppeteer.launch({ executablePath: CHROME, headless: 'new' });
+  for (const theme of ['light', 'dark']) {
+    for (const blockApp of [true, false]) {
+      const ctx = await tb.createBrowserContext();
+      const p = await ctx.newPage();
+      await p.setViewport({ width: 1100, height: 900 });
+      p.on('console', (m) => {
+        if (!['error', 'warning'].includes(m.type())) return;
+        if (blockApp && /Failed to load|ERR_FAILED/.test(m.text())) return; // the blocked app code
+        if (p.url().includes('no-such-path') && /status of 404/.test(m.text())) return; // the 404 page's own status
+        errs.push(`theme ${theme}: ${m.text()}`);
+      });
+      p.on('pageerror', (e) => errs.push(`theme ${theme} pageerror: ${e.message}`));
+      await p.evaluateOnNewDocument((t) => { localStorage.setItem('em.million.theme', JSON.stringify(t)); }, theme);
+      if (blockApp) {
+        await p.setRequestInterception(true);
+        p.on('request', (r) => (/\/assets\/index-[^/]*\.js$/.test(r.url()) ? r.abort() : r.continue()));
+      }
+      await p.goto(BASE, { waitUntil: 'networkidle0' });
+      const look = () => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor }));
+      if (blockApp) {
+        const a = await look();
+        check(`${theme} theme is painted before the app's code runs (no flash)`, a.theme === theme && a.bg === BG[theme] && !(await p.$('.hero')), JSON.stringify(a));
+      } else {
+        let bad = [];
+        for (const route of ['', '#/no-such-page', ...games.map((g) => `#/play/${g.id}`)]) {
+          await p.goto(BASE + route, { waitUntil: 'networkidle0' });
+          const a = await look();
+          if (a.theme !== theme || a.bg !== BG[theme]) bad.push(`${route || 'home'} ${JSON.stringify(a)}`);
+        }
+        await p.goto(BASE + 'no-such-path', { waitUntil: 'networkidle0' }); // the static 404 page
+        const nf = await look();
+        if (nf.theme !== theme || nf.bg !== BG[theme]) bad.push(`static 404 ${JSON.stringify(nf)}`);
+        check(`every page in the ${theme} theme (${games.length + 3} pages)`, bad.length === 0, bad.join(' | '));
+      }
+      await ctx.close();
+    }
+  }
+  await tb.close();
 } catch (e) { check('CRASH ' + e.message, false); }
 const real = errs.filter((e) => !/favicon/.test(e));
 check('no console errors on the live site', real.length === 0, real.join(' | '));

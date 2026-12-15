@@ -858,6 +858,114 @@ await page.click('.back-btn');
 await sleep(200);
 check('back to portal', !!(await page.$('.hero')));
 
+// ---------- THEMES (light / dark / auto, CRT effects) ----------
+{
+  const LIGHT_BG = 'rgb(243, 234, 216)';
+  const DARK_BG = 'rgb(7, 6, 15)';
+  const attrs = (p) => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, setting: document.documentElement.dataset.themeSetting, crt: document.documentElement.dataset.crt, bg: getComputedStyle(document.body).backgroundColor, meta: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content).join(',') }));
+  // A fresh page per case: its saved settings and device preferences are set before any script runs.
+  async function fresh({ theme, crt, scheme, motion, blockApp = false, route = '#/' } = {}) {
+    const p = await browser.newPage();
+    const pe = [];
+    p.on('pageerror', (e) => pe.push(e.message));
+    p.on('console', (m) => { if (m.type() === 'error' && !(blockApp && /Failed to load|net::ERR_FAILED/.test(m.text()))) pe.push(m.text()); });
+    await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme || 'no-preference' }, { name: 'prefers-reduced-motion', value: motion || 'no-preference' }]);
+    await p.evaluateOnNewDocument((t, c) => {
+      if (sessionStorage.getItem('seeded')) return; // seed once: reloads must keep what the page saved
+      sessionStorage.setItem('seeded', '1');
+      localStorage.clear();
+      if (t) localStorage.setItem('em.million.theme', JSON.stringify(t));
+      if (c) localStorage.setItem('em.million.crt', JSON.stringify(c));
+    }, theme || null, crt || null);
+    if (blockApp) {
+      // Without the app's own code, only the <head> script can have set the theme.
+      await p.setRequestInterception(true);
+      p.on('request', (r) => (/\/src\/main\.js|\/assets\/index-.*\.js/.test(r.url()) ? r.abort() : r.continue()));
+    }
+    await p.goto(BASE + route, { waitUntil: 'networkidle0' });
+    return { p, pe };
+  }
+
+  // Applied before the first paint, by the <head> script alone (app code blocked).
+  // In dev the CSS arrives with the app's code, so this checks the attributes;
+  // npm run livetest checks the painted colors on the built site.
+  for (const t of ['light', 'dark']) {
+    const { p } = await fresh({ theme: t, blockApp: true });
+    const a = await attrs(p);
+    check(`theme: saved ${t} applies before the app loads (no flash)`, a.theme === t && a.setting === t && a.crt === (t === 'light' ? 'soft' : 'on') && a.meta === (t === 'light' ? '#f3ead8,#f3ead8' : '#07060f,#07060f') && !(await p.evaluate(() => !!document.querySelector('.hero'))), JSON.stringify(a));
+    await p.close();
+  }
+  // Auto follows the device; CRT effects default to Soft in light, On in dark, Off with reduced motion.
+  for (const [scheme, want] of [['light', 'light'], ['dark', 'dark']]) {
+    const { p } = await fresh({ scheme });
+    const a = await attrs(p);
+    check(`theme: auto follows a ${scheme} device`, a.setting === 'auto' && a.theme === want && a.crt === (want === 'light' ? 'soft' : 'on') && a.meta === '#07060f,#f3ead8', JSON.stringify(a));
+    await p.close();
+  }
+  {
+    const { p } = await fresh({ scheme: 'dark', motion: 'reduce' });
+    const a = await attrs(p);
+    const fx = await p.evaluate(() => ({ scan: getComputedStyle(document.body, '::after').display, blink: getComputedStyle(document.querySelector('.hero-logo .logo-dot')).animationName }));
+    check('theme: reduced motion defaults CRT effects to OFF (no scanlines or blinking)', a.crt === 'off' && fx.scan === 'none' && fx.blink === 'none', JSON.stringify({ ...a, ...fx }));
+    await p.close();
+  }
+  // The toggles: Auto → Light → Dark, remembered; CRT On → Soft → Off, remembered and independent.
+  {
+    const { p, pe } = await fresh({ scheme: 'dark' });
+    const label = (sel) => p.$eval(sel, (b) => [...b.querySelectorAll('.tool-label > [class^="l-"]')].filter((e) => e.offsetParent).map((e) => e.textContent).join());
+    const seen = [];
+    for (let i = 0; i < 3; i++) { seen.push(`${(await attrs(p)).theme}/${await label('#theme-toggle')}`); await p.click('#theme-toggle'); await sleep(50); }
+    check('theme toggle cycles AUTO → LIGHT → DARK', seen.join(' ') === 'dark/AUTO light/LIGHT dark/DARK', seen.join(' '));
+    await p.click('#theme-toggle'); // AUTO → LIGHT
+    await p.reload({ waitUntil: 'networkidle0' });
+    const a = await attrs(p);
+    check('theme choice remembered, theme-color follows it', a.setting === 'light' && a.theme === 'light' && a.meta === '#f3ead8,#f3ead8', JSON.stringify(a));
+    const crts = [];
+    for (let i = 0; i < 3; i++) { crts.push(`${(await attrs(p)).crt}/${await label('#crt-toggle')}`); await p.click('#crt-toggle'); await sleep(50); }
+    check('CRT toggle cycles SOFT → OFF → ON from the light default', crts.join(' ') === 'soft/SOFT off/OFF on/ON', crts.join(' '));
+    await p.click('#crt-toggle'); // SOFT → OFF
+    await p.reload({ waitUntil: 'networkidle0' });
+    const fx = await p.evaluate(() => ({ crt: document.documentElement.dataset.crt, scan: getComputedStyle(document.body, '::after').display, blink: getComputedStyle(document.querySelector('.hero-logo .logo-dot')).animationName, glow: getComputedStyle(document.querySelector('.hero-logo')).textShadow }));
+    check('CRT OFF remembered: no scanlines, blinking or glow', fx.crt === 'off' && fx.scan === 'none' && fx.blink === 'none' && (fx.glow.match(/[1-9]\d*px/g) || []).join() === '4px', JSON.stringify(fx)); // only the legibility halo is left
+    await p.click('#theme-toggle'); // light → dark: CRT stays as chosen
+    check('CRT choice is independent of the theme', (await attrs(p)).crt === 'off' && (await attrs(p)).theme === 'dark');
+    // Hero flower: ink with no glow layer in light mode, redrawn on a switch.
+    await p.click('#theme-toggle'); await p.click('#theme-toggle'); await sleep(100); // dark → auto(dark) → light
+    const fl = await p.evaluate(() => [...document.querySelectorAll('.text-flower canvas')].map((c) => getComputedStyle(c).display));
+    check('hero flower: light mode drops the glow layer', fl.length === 3 && fl[2] === 'none', fl.join());
+    // A canvas game repaints in the new theme's colors when the theme changes mid-game.
+    await p.goto(BASE + '#/play/snake', { waitUntil: 'networkidle0' });
+    await waitFor(() => p.evaluate(() => !!window.__emGame));
+    const px = () => p.evaluate(() => [...document.querySelector('canvas').getContext('2d').getImageData(21, 1, 1, 1).data].slice(0, 3).join(','));
+    const before = await px();
+    await p.click('#theme-toggle'); await sleep(100); // light → dark
+    const after = await px();
+    check('canvas games repaint on a theme switch (snake)', before === '253,249,240' && after === '5,4,11', `${before} → ${after}`);
+    check('theme toggles: no page errors', pe.length === 0, pe.join(' | '));
+    await p.close();
+  }
+  // Every page in both themes, CRT on and off: loads with zero console errors.
+  for (const theme of ['light', 'dark']) {
+    for (const crt of ['on', 'off']) {
+      const { p, pe } = await fresh({ theme, crt });
+      for (const route of ['#/', '#/no-such-page', ...games.map((x) => `#/play/${x.id}`)]) {
+        await p.goto(BASE + route, { waitUntil: 'networkidle0' });
+        await sleep(250);
+        if ((await attrs(p)).theme !== theme) pe.push(`${route}: theme ${(await attrs(p)).theme}`);
+      }
+      check(`every page loads in ${theme} theme, CRT ${crt}, with no console errors (${games.length + 2} pages)`, pe.length === 0, pe.join(' | '));
+      await p.close();
+    }
+  }
+  // The static 404 page (served for unknown paths) follows the saved theme too.
+  for (const theme of ['light', 'dark']) {
+    const { p, pe } = await fresh({ theme, route: '404.html' });
+    const a = await attrs(p);
+    check(`static 404 page in ${theme} theme`, a.theme === theme && a.bg === (theme === 'light' ? LIGHT_BG : DARK_BG) && pe.length === 0, JSON.stringify(a) + pe.join(' | '));
+    await p.close();
+  }
+}
+
 
 // ---------- ONLINE (live, two devices) ----------
 // Two separate browser profiles = two anonymous players. Runs against the real
