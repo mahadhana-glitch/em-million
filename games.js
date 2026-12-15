@@ -173,4 +173,13 @@ export const games = [
     scoreFormat: 'time',
     variants: [['1', 'DRAW 1'], ['3', 'DRAW 3']],
   },
+  {
+    id: 'stackfall',
+    title: 'Stackfall',
+    category: 'Arcade',
+    description: 'Turn and drop the falling blocks. Fill a row to clear it, and keep the stack low.',
+    color: '#e45cff',
+    highScore: true,
+    scorePad: 6,
+  },
 ];

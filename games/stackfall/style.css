@@ -1,0 +1,18 @@
+.sf-wrap { width: min(100%, 420px); }
+.sf-touch {
+  display: none;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: min(100%, 420px);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.sf-touch .px-btn { margin: 0; height: 54px; font-size: 16px; touch-action: none; }
+.sf-touch [data-k='hold'], .sf-touch [data-k='hard'] { font-size: 10px; }
+.sf-touch [data-k='cw'], .sf-touch [data-k='ccw'] { font-size: 24px; }
+.sf-touch [data-k='left'] { grid-column: 1; }
+.sf-touch [data-k='down'] { grid-column: 2 / span 2; }
+.sf-touch .px-btn.down { background: color-mix(in srgb, var(--c) 40%, var(--panel)); transform: translateY(2px); }
+.sf-drop { --c: #ff4fd8; }
+@media (pointer: coarse) { .sf-touch { display: grid; } }
