@@ -4,14 +4,14 @@ import { pixelSVG } from '../../src/pixel.js';
 
 // Original 10x10 pixel icons.
 const ICONS = [
-  { name: 'Heart', color: '#ff4f8b', px: ['..........', '.xx...xx..', 'xxxx.xxxx.', 'xwxxxxxxx.', 'xxxxxxxxx.', '.xxxxxxx..', '..xxxxx...', '...xxx....', '....x.....', '..........'] },
-  { name: 'Star', color: '#ffd23f', px: ['....xx....', '....xx....', '...xxxx...', 'xxxxxxxxxx', '.xxxxxxxx.', '..xxxxxx..', '..xxxxxx..', '.xxx..xxx.', '.xx....xx.', '..........'] },
-  { name: 'Key', color: '#ff9f1c', px: ['...xxxx...', '..xx..xx..', '..x....x..', '..xx..xx..', '...xxxx...', '....xx....', '....xxx...', '....xx....', '....xxxx..', '....xx....'] },
-  { name: 'Gem', color: '#39f3ff', px: ['..........', '..xxxxxx..', '.xwwxxxxx.', 'xxxxxxxxxx', '.xxxxxxxx.', '..xxxxxx..', '...xxxx...', '....xx....', '..........', '..........'] },
-  { name: 'Moon', color: '#ece8ff', px: ['...xxxx...', '..xxx.....', '.xxx......', '.xxx......', '.xxx......', '.xxx......', '.xxxx.....', '..xxxxx.x.', '...xxxxx..', '..........'] },
-  { name: 'Bolt', color: '#e8ff3f', px: ['.....xxx..', '....xxx...', '...xxx....', '..xxxxxx..', '....xxx...', '...xxx....', '..xxx.....', '.xx.......', 'x.........', '..........'] },
-  { name: 'Crown', color: '#c792ff', px: ['..........', 'x...xx...x', 'xx..xx..xx', 'xxx.xx.xxx', 'xxxxxxxxxx', 'xwxxwxxwxx', 'xxxxxxxxxx', 'xxxxxxxxxx', '..........', '..........'] },
-  { name: 'Rocket', color: '#3dff8b', px: ['....xx....', '...xxxx...', '...xwwx...', '...xwwx...', '...xxxx...', '..xxxxxx..', '.xx.xx.xx.', '.x..rr..x.', '....rr....', '.....r....'] },
+  { name: 'Heart', color: 'var(--rose)', px: ['..........', '.xx...xx..', 'xxxx.xxxx.', 'xwxxxxxxx.', 'xxxxxxxxx.', '.xxxxxxx..', '..xxxxx...', '...xxx....', '....x.....', '..........'] },
+  { name: 'Star', color: 'var(--yellow)', px: ['....xx....', '....xx....', '...xxxx...', 'xxxxxxxxxx', '.xxxxxxxx.', '..xxxxxx..', '..xxxxxx..', '.xxx..xxx.', '.xx....xx.', '..........'] },
+  { name: 'Key', color: 'var(--orange)', px: ['...xxxx...', '..xx..xx..', '..x....x..', '..xx..xx..', '...xxxx...', '....xx....', '....xxx...', '....xx....', '....xxxx..', '....xx....'] },
+  { name: 'Gem', color: 'var(--cyan)', px: ['..........', '..xxxxxx..', '.xwwxxxxx.', 'xxxxxxxxxx', '.xxxxxxxx.', '..xxxxxx..', '...xxxx...', '....xx....', '..........', '..........'] },
+  { name: 'Moon', color: 'var(--text)', px: ['...xxxx...', '..xxx.....', '.xxx......', '.xxx......', '.xxx......', '.xxx......', '.xxxx.....', '..xxxxx.x.', '...xxxxx..', '..........'] },
+  { name: 'Bolt', color: 'var(--lime)', px: ['.....xxx..', '....xxx...', '...xxx....', '..xxxxxx..', '....xxx...', '...xxx....', '..xxx.....', '.xx.......', 'x.........', '..........'] },
+  { name: 'Crown', color: 'var(--purple)', px: ['..........', 'x...xx...x', 'xx..xx..xx', 'xxx.xx.xxx', 'xxxxxxxxxx', 'xwxxwxxwxx', 'xxxxxxxxxx', 'xxxxxxxxxx', '..........', '..........'] },
+  { name: 'Rocket', color: 'var(--green)', px: ['....xx....', '...xxxx...', '...xwwx...', '...xwwx...', '...xxxx...', '..xxxxxx..', '.xx.xx.xx.', '.x..rr..x.', '....rr....', '.....r....'] },
 ];
 
 export default {
@@ -26,7 +26,7 @@ export default {
     const boardEl = stage.querySelector('.mm-board');
     const pairsEl = stage.querySelector('#mm-pairs');
     const timeEl = stage.querySelector('#mm-time');
-    const art = ICONS.map((ic) => pixelSVG(ic.px, { x: ic.color, w: '#ffffff', r: '#ff4f8b' }, { title: ic.name }));
+    const art = ICONS.map((ic) => pixelSVG(ic.px, { x: ic.color, w: 'var(--mm-shine)', r: 'var(--rose)' }, { title: ic.name }));
 
     let deck, firstPick, lock, moves, found, timer, startTime, seconds, flipBack;
 

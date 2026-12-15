@@ -1,7 +1,20 @@
+/* fixed colors, the grassy scene: the same in both themes */
+:root {
+  --mb-grass-dark: #2b5a2e;
+  --mb-grass-edge: #1d3f20;
+  --mb-hole: #0b0816;
+  --mb-dirt: #4a3220;
+  --mb-grass: #3a7a3e;
+  --mb-focus: #fff;
+  --mb-num: rgba(255, 255, 255, 0.45);
+  --mb-fx-shadow: #05040b;
+  --mb-good: #ffd23f;
+  --mb-bad: #ff4f8b;
+}
 .mb-wrap { position: relative; width: min(100%, 460px); }
-.mb-bar { height: 10px; margin-bottom: 10px; background: #1b1736; box-shadow: inset 0 0 0 2px #2a2550; }
+.mb-bar { height: 10px; margin-bottom: 10px; background: var(--tile); box-shadow: inset 0 0 0 2px var(--tile-2); }
 .mb-bar i { display: block; height: 100%; background: var(--c); transform-origin: left; }
-.mb-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; background: #2b5a2e; box-shadow: inset 0 0 0 4px #1d3f20, inset 0 -8px 0 #1d3f20; }
+.mb-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; background: var(--mb-grass-dark); box-shadow: inset 0 0 0 4px var(--mb-grass-edge), inset 0 -8px 0 var(--mb-grass-edge); }
 .mb-hole {
   position: relative;
   aspect-ratio: 1;
@@ -11,13 +24,13 @@
   cursor: pointer;
   touch-action: manipulation;
   background:
-    radial-gradient(ellipse 42% 16% at 50% 80%, #0b0816 96%, transparent 100%),
-    radial-gradient(ellipse 50% 22% at 50% 82%, #4a3220 96%, transparent 100%),
-    #3a7a3e;
+    radial-gradient(ellipse 42% 16% at 50% 80%, var(--mb-hole) 96%, transparent 100%),
+    radial-gradient(ellipse 50% 22% at 50% 82%, var(--mb-dirt) 96%, transparent 100%),
+    var(--mb-grass);
   background-repeat: no-repeat;
 }
-.mb-hole:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
-.mb-num { position: absolute; top: 6px; left: 8px; font-family: var(--font-pixel); font-size: 9px; color: rgba(255, 255, 255, 0.45); }
+.mb-hole:focus-visible { outline: 3px solid var(--mb-focus); outline-offset: -3px; }
+.mb-num { position: absolute; top: 6px; left: 8px; font-family: var(--font-pixel); font-size: 9px; color: var(--mb-num); }
 .mb-pop {
   position: absolute;
   left: 18%;
@@ -30,9 +43,9 @@
 .mb-hole.up .mb-pop, .mb-hole.bonked .mb-pop { transform: translateY(0); }
 .mb-hole.bonked .mb-pop { filter: brightness(1.6) saturate(0.4); transform: translateY(18%) scaleY(0.8); }
 .mb-sprite { display: block; width: 100%; height: auto; }
-.mb-fx { position: absolute; top: 8%; left: 0; right: 0; text-align: center; font-family: var(--font-pixel); font-size: 12px; visibility: hidden; text-shadow: 2px 2px 0 #05040b; }
+.mb-fx { position: absolute; top: 8%; left: 0; right: 0; text-align: center; font-family: var(--font-pixel); font-size: 12px; visibility: hidden; text-shadow: 2px 2px 0 var(--mb-fx-shadow); }
 .mb-fx.show { visibility: visible; }
-.mb-fx.good { color: #ffd23f; }
-.mb-fx.bad { color: #ff4f8b; }
-.mb-start { position: absolute; inset: 20px 0 0; display: grid; place-items: center; background: rgba(5, 4, 11, 0.55); }
+.mb-fx.good { color: var(--mb-good); }
+.mb-fx.bad { color: var(--mb-bad); }
+.mb-start { position: absolute; inset: 20px 0 0; display: grid; place-items: center; background: rgb(var(--wash) / 0.6); }
 .mb-start[hidden] { display: none; }

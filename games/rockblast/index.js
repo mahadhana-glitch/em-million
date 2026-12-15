@@ -1,6 +1,7 @@
 // Rockblast: steer a little ship through a field of drifting space rocks.
 // Rocks split large -> medium -> small; a saucer drops by now and then.
 import './style.css';
+import { readColors, tint, onThemeChange } from '../../src/theme.js';
 
 const W = 480;
 const H = 360;
@@ -17,7 +18,6 @@ export default {
     'P pauses. You get a moment of safety after each new ship appears.',
   ],
   mount(stage, api) {
-    const color = api.game.color;
     stage.innerHTML = `
       <div class="rb-wrap" style="width:min(100%, 640px)"><canvas class="game-canvas" width="${W}" height="${H}" role="img" aria-label="Rockblast playfield"></canvas></div>
       <div class="rb-touch" aria-label="Ship controls">
@@ -126,7 +126,7 @@ export default {
       const r = rocks[i];
       rocks.splice(i, 1);
       addScore(ROCK[r.size].pts);
-      burst(r.x, r.y, 6 + r.size * 3, color);
+      burst(r.x, r.y, 6 + r.size * 3, api.game.color);
       api.sfx(r.size === 3 ? 'boom' : 'brick');
       if (r.size > 1) rocks.push(makeRock(r.size - 1, r.x, r.y), makeRock(r.size - 1, r.x, r.y));
     }
@@ -134,7 +134,7 @@ export default {
     function shipHit() {
       if (!ship.alive || ship.safe > 0) return;
       ship.alive = false;
-      burst(ship.x, ship.y, 26, '#ffffff');
+      burst(ship.x, ship.y, 26, P.hi);
       api.sfx('boom');
       lives--;
       if (lives <= 0) {
@@ -221,7 +221,7 @@ export default {
         }
         if (!hit && ufo && dist2(b, ufo) < 13 ** 2) {
           addScore(UFO_POINTS);
-          burst(ufo.x, ufo.y, 20, '#ff4fd8');
+          burst(ufo.x, ufo.y, 20, P.pink);
           api.sfx('boom');
           ufo = null;
           ufoTimer = rand(16, 26);
@@ -266,13 +266,19 @@ export default {
       }
     }
 
+    // Colors come from the theme (src/theme.js); a theme change repaints.
+    const look = () => readColors(['screen', 'hi', 'text', 'muted', 'pink', 'cyan', 'tile-2']);
+    let P = look();
+    P.stars = P['tile-2'];
+    api.onCleanup(onThemeChange(() => draw()));
+
     function drawShip(x, y, a, flame, blink) {
       if (blink) return;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(a);
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = P.hi;
       ctx.beginPath();
       ctx.moveTo(11, 0);
       ctx.lineTo(-8, -7);
@@ -280,10 +286,10 @@ export default {
       ctx.lineTo(-8, 7);
       ctx.closePath();
       ctx.stroke();
-      ctx.fillStyle = '#39f3ff';
+      ctx.fillStyle = P.cyan;
       ctx.fillRect(1, -1, 3, 3);
       if (flame) {
-        ctx.strokeStyle = '#ff4fd8';
+        ctx.strokeStyle = P.pink;
         ctx.beginPath();
         ctx.moveTo(-6, -3);
         ctx.lineTo(-13 - Math.random() * 5, 0);
@@ -294,14 +300,16 @@ export default {
     }
 
     function draw() {
-      ctx.fillStyle = '#05040b';
+      P = look();
+      P.stars = P['tile-2'];
+      ctx.fillStyle = P.screen;
       ctx.fillRect(0, 0, W, H);
       // a few fixed stars
-      ctx.fillStyle = '#2a2550';
+      ctx.fillStyle = P.stars;
       for (let i = 0; i < 40; i++) ctx.fillRect((i * 97) % W, (i * 53 + (i % 7) * 31) % H, 2, 2);
 
       ctx.lineWidth = 2;
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = api.game.color;
       for (const r of rocks) {
         const R = ROCK[r.size].r;
         ctx.beginPath();
@@ -316,33 +324,33 @@ export default {
       if (ufo) {
         ctx.save();
         ctx.translate(Math.round(ufo.x), Math.round(ufo.y));
-        ctx.strokeStyle = '#ece8ff';
+        ctx.strokeStyle = P.text;
         ctx.beginPath();
         ctx.moveTo(-14, 2); ctx.lineTo(14, 2); ctx.lineTo(8, 7); ctx.lineTo(-8, 7); ctx.closePath();
         ctx.moveTo(-8, 2); ctx.lineTo(-5, -4); ctx.lineTo(5, -4); ctx.lineTo(8, 2);
         ctx.stroke();
-        ctx.fillStyle = '#ff4fd8'; ctx.fillRect(-5, 3, 3, 3);
-        ctx.fillStyle = '#39f3ff'; ctx.fillRect(2, 3, 3, 3);
+        ctx.fillStyle = P.pink; ctx.fillRect(-5, 3, 3, 3);
+        ctx.fillStyle = P.cyan; ctx.fillRect(2, 3, 3, 3);
         ctx.restore();
       }
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = P.hi;
       for (const b of bullets) ctx.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 1, 3, 3);
-      ctx.fillStyle = '#ff4fd8';
+      ctx.fillStyle = P.pink;
       for (const s of ufoShots) ctx.fillRect(Math.round(s.x) - 2, Math.round(s.y) - 2, 4, 4);
       for (const s of sparks) { ctx.fillStyle = s.col; ctx.fillRect(Math.round(s.x), Math.round(s.y), 2, 2); }
       if (ship.alive) drawShip(ship.x, ship.y, ship.a, keys.up && state === 'running', ship.safe > 0 && Math.floor(ship.safe * 8) % 2 === 0);
 
       // lives + wave
       for (let i = 0; i < Math.min(lives, 8); i++) drawShip(16 + i * 16, 18, -Math.PI / 2, false, false);
-      ctx.fillStyle = '#a9a2d0';
+      ctx.fillStyle = P.muted;
       ctx.font = '10px "Press Start 2P", monospace';
       ctx.textAlign = 'right';
       ctx.fillText(`WAVE ${wave}`, W - 10, 22);
       ctx.textAlign = 'center';
       if (state === 'ready' || state === 'paused') {
-        ctx.fillStyle = 'rgba(5,4,11,0.55)';
+        ctx.fillStyle = tint('--wash', 0.55);
         ctx.fillRect(0, H / 2 - 30, W, 60);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = P.hi;
         ctx.font = '14px "Press Start 2P", monospace';
         ctx.fillText(state === 'ready' ? 'READY?' : 'PAUSED', W / 2, H / 2 + 6);
       }

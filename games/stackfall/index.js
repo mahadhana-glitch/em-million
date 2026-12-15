@@ -6,6 +6,7 @@ import {
   COLS, ROWS, HIDDEN, TYPES, CELLS, LINE_POINTS, gravity, makeBag, emptyWell, cellsOf, fits,
   spawnPiece, rotated, dropDistance, lock, clearRows, lockedOut,
 } from './engine.js';
+import { readColors, cssVar, tint, onThemeChange } from '../../src/theme.js';
 
 const CELL = 16;
 const SIDE = 72;
@@ -15,7 +16,8 @@ const OX = SIDE;
 const OY = 8;
 const SCALE = 2;                        // draw at 2x for crisp pixel text
 // Our own palette (site neons), not any other game's colors.
-const COLORS = { I: '#ff4fd8', O: '#39f3ff', T: '#ffd23f', S: '#ff9f1c', Z: '#3dff8b', J: '#c792ff', L: '#5b8cff' };
+// Piece colors are theme tokens, read from CSS (deeper in light mode).
+const COLOR_VARS = { I: '--pink', O: '--cyan', T: '--yellow', S: '--orange', Z: '--green', J: '--purple', L: '--blue' };
 const LOCK_DELAY = 0.5;
 const MAX_RESETS = 15;
 const DAS = 0.17;
@@ -215,11 +217,18 @@ export default {
     }
 
     // ---- drawing ----
+    // Colors come from the theme (src/theme.js); a theme change repaints.
+    const look = () => ({
+      ...readColors({ screen: '--screen', well: '--screen-2', grid: '--screen-line', frame: '--tile-2', muted: '--muted', hi: '--hi' }),
+      pieces: Object.fromEntries(Object.entries(COLOR_VARS).map(([k, v]) => [k, cssVar(v)])),
+    });
+    let P = look();
+    api.onCleanup(onThemeChange(() => draw()));
     function block(x, y, color, alpha = 1) {
       ctx.globalAlpha = alpha;
       ctx.fillStyle = color;
       ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
-      ctx.fillStyle = '#05040b';
+      ctx.fillStyle = P.screen;
       ctx.fillRect(x + 4, y + 4, CELL - 8, CELL - 8);
       ctx.fillStyle = color;
       ctx.fillRect(x + 6, y + 6, CELL - 12, CELL - 12);
@@ -246,14 +255,14 @@ export default {
       for (const [x, y] of cells) {
         const px = cx - w / 2 + (x - Math.min(...xs)) * s;
         const py = cy - h / 2 + (y - Math.min(...ys)) * s;
-        ctx.fillStyle = COLORS[type];
+        ctx.fillStyle = P.pieces[type];
         ctx.fillRect(px + 1, py + 1, s - 2, s - 2);
-        ctx.fillStyle = '#05040b';
+        ctx.fillStyle = P.screen;
         ctx.fillRect(px + 3, py + 3, s - 6, s - 6);
       }
       ctx.globalAlpha = 1;
     }
-    function label(t, x, y, color = '#a9a2d0', align = 'center', size = 7) {
+    function label(t, x, y, color = P.muted, align = 'center', size = 7) {
       ctx.fillStyle = color;
       ctx.font = `${size}px "Press Start 2P", monospace`;
       ctx.textAlign = align;
@@ -261,12 +270,13 @@ export default {
     }
 
     function draw() {
-      ctx.fillStyle = '#05040b';
+      P = look();
+      ctx.fillStyle = P.screen;
       ctx.fillRect(0, 0, W, H);
       // well
-      ctx.fillStyle = '#0b0816';
+      ctx.fillStyle = P.well;
       ctx.fillRect(OX, OY, COLS * CELL, (ROWS - HIDDEN) * CELL);
-      ctx.fillStyle = '#16122c';
+      ctx.fillStyle = P.grid;
       for (let x = 1; x < COLS; x++) ctx.fillRect(OX + x * CELL, OY, 1, (ROWS - HIDDEN) * CELL);
       for (let y = 1; y < ROWS - HIDDEN; y++) ctx.fillRect(OX, OY + y * CELL, COLS * CELL, 1);
       ctx.strokeStyle = api.game.color;
@@ -274,36 +284,36 @@ export default {
       ctx.strokeRect(OX - 1, OY - 1, COLS * CELL + 2, (ROWS - HIDDEN) * CELL + 2);
       for (let y = HIDDEN; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
-          if (well[y][x]) block(OX + x * CELL, OY + (y - HIDDEN) * CELL, COLORS[well[y][x]]);
+          if (well[y][x]) block(OX + x * CELL, OY + (y - HIDDEN) * CELL, P.pieces[well[y][x]]);
         }
       }
       if (flash > 0) {
-        ctx.fillStyle = `rgba(255,255,255,${flash * 3})`;
+        ctx.fillStyle = tint('--flash', flash * 3);
         ctx.fillRect(OX, OY, COLS * CELL, (ROWS - HIDDEN) * CELL);
       }
       if (piece && state !== 'over') {
         const d = dropDistance(well, piece);
-        for (const [x, y] of cellsOf({ ...piece, y: piece.y + d })) if (y >= HIDDEN) ghost(OX + x * CELL, OY + (y - HIDDEN) * CELL, COLORS[piece.type]);
-        for (const [x, y] of cellsOf(piece)) if (y >= HIDDEN) block(OX + x * CELL, OY + (y - HIDDEN) * CELL, COLORS[piece.type]);
+        for (const [x, y] of cellsOf({ ...piece, y: piece.y + d })) if (y >= HIDDEN) ghost(OX + x * CELL, OY + (y - HIDDEN) * CELL, P.pieces[piece.type]);
+        for (const [x, y] of cellsOf(piece)) if (y >= HIDDEN) block(OX + x * CELL, OY + (y - HIDDEN) * CELL, P.pieces[piece.type]);
       }
       // side panels
       label('HOLD', SIDE / 2, 24);
-      ctx.strokeStyle = '#2a2550';
+      ctx.strokeStyle = P.frame;
       ctx.lineWidth = 2;
       ctx.strokeRect(8, 32, SIDE - 16, 44);
       mini(held, SIDE / 2, 54, canHold ? 1 : 0.35);
       label('LEVEL', SIDE / 2, 108);
-      label(String(level), SIDE / 2, 124, '#ffffff', 'center', 10);
+      label(String(level), SIDE / 2, 124, P.hi, 'center', 10);
       label('ROWS', SIDE / 2, 152);
-      label(String(lines), SIDE / 2, 168, '#ffffff', 'center', 10);
+      label(String(lines), SIDE / 2, 168, P.hi, 'center', 10);
       const rx = OX + COLS * CELL + SIDE / 2;
       label('NEXT', rx, 24);
       ctx.strokeRect(OX + COLS * CELL + 8, 32, SIDE - 16, 140);
       queue.slice(0, 3).forEach((t, i) => mini(t, rx, 54 + i * 44, i ? 0.7 : 1));
       if (state === 'ready' || state === 'paused') {
-        ctx.fillStyle = 'rgba(5,4,11,0.7)';
+        ctx.fillStyle = tint('--wash', 0.7);
         ctx.fillRect(OX, H / 2 - 24, COLS * CELL, 44);
-        label(state === 'ready' ? 'READY?' : 'PAUSED', W / 2, H / 2 + 4, '#ffffff', 'center', 10);
+        label(state === 'ready' ? 'READY?' : 'PAUSED', W / 2, H / 2 + 4, P.hi, 'center', 10);
       }
     }
 

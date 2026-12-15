@@ -3,6 +3,6 @@ const knight = ['....x.....', '...xxxx...', '..xxdxxx..', '.xxxxxxxx.', '.xxx.xx
 const rows = knight.map((r) => '...' + r.replace(/x/g, 'w').replace(/\./g, '.') + '...');
 const floor = (o) => Array.from({ length: 16 }, (_, i) => ((Math.floor(i / 2) + o) % 2 ? 'a' : 'b')).join('');
 export default {
-  palette: { w: '#f7f3ff', d: '#140f26', a: '#8f86b3', b: '#4d4378' },
+  palette: { w: 'var(--hi)', d: 'var(--screen)', a: '#8f86b3', b: '#4d4378' },
   pixels: [...rows, floor(0), floor(1)],
 };

@@ -1,6 +1,6 @@
 // 16x12 card art. 'c' = the game's color.
 export default {
-  palette: { w: '#eafff2', p: '#ff4fd8' },
+  palette: { w: 'var(--hi)', p: 'var(--pink)' },
   pixels: [
     '................',
     '................',

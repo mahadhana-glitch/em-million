@@ -1,3 +1,10 @@
+/* colors: dark theme, then light ("arcade in daylight"); shared tokens are in src/styles.css */
+:root {
+  --sb-row: #1b1638;
+}
+:root[data-theme='light'] {
+  --sb-row: #fbf6ea;
+}
 /* The game-show board: ten tiles that flip over, top answer first. */
 .sb-board { width: 100%; display: grid; gap: 4px; perspective: 600px; }
 .sb-row {
@@ -5,8 +12,8 @@
   grid-template-columns: 2.2em 1fr 3.2em;
   align-items: center;
   min-height: 34px;
-  background: #1b1638;
-  border: 2px solid color-mix(in srgb, var(--c) 45%, #000);
+  background: var(--sb-row);
+  border: 2px solid color-mix(in srgb, var(--c) 45%, var(--frame));
   font-family: var(--font-pixel);
   font-size: clamp(9px, 2.6vw, 12px);
   text-align: left;
@@ -15,10 +22,10 @@
   animation-delay: calc(var(--n) * 0.12s);
 }
 .sb-row > span { padding: 4px 6px; }
-.sb-row .sb-n { color: #0b0816; background: var(--c); align-self: stretch; display: grid; place-items: center; padding: 0; }
+.sb-row .sb-n { color: var(--on-c); background: var(--c); align-self: stretch; display: grid; place-items: center; padding: 0; }
 .sb-row .sb-s { color: var(--muted); text-align: right; }
-.sb-row.mine { background: color-mix(in srgb, var(--c) 28%, #0b0816); border-color: var(--c); }
-.sb-row.mine .sb-a::after { content: ' <YOU'; color: #ffd23f; }
+.sb-row.mine { background: color-mix(in srgb, var(--c) 28%, var(--screen-2)); border-color: var(--c); }
+.sb-row.mine .sb-a::after { content: ' <YOU'; color: var(--yellow); }
 .sb-row.extra { border-style: dashed; }
 @keyframes sb-flip {
   0% { transform: rotateX(90deg); background: var(--c); }

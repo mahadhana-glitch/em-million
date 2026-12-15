@@ -1,5 +1,5 @@
 export default {
-  palette: { d: '#1a1436', k: '#0b0816', p: '#ff4fd8', t: '#39f3ff', r: '#ff4f8b' },
+  palette: { d: 'var(--tile)', k: 'var(--screen-2)', p: 'var(--pink)', t: 'var(--cyan)', r: 'var(--rose)' },
   pixels: [
     '................',
     '................',

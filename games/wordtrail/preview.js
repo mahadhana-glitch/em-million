@@ -1,6 +1,6 @@
 // Card art: a letter board with a theme word and the yellow trail traced through it.
 export default {
-  palette: { y: '#ffd23f', d: '#2a2550', w: '#ece8ff' },
+  palette: { y: 'var(--yellow)', d: 'var(--tile-2)', w: 'var(--text)' },
   pixels: [
     '................',
     '.dd.dd.cc.dd.dd.',

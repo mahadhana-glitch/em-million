@@ -1,6 +1,6 @@
 // Card art: the little ship, a big jagged rock, a shot in flight and the saucer.
 export default {
-  palette: { w: '#ffffff', p: '#ff4fd8', t: '#39f3ff' },
+  palette: { w: 'var(--hi)', p: 'var(--pink)', t: 'var(--cyan)' },
   pixels: [
     '.........cccc...',
     '..ww....c....c..',

@@ -1,3 +1,14 @@
+/* colors: dark theme, then light ("arcade in daylight"); shared tokens are in src/styles.css */
+:root {
+  --so-felt: #0b0816;
+}
+:root[data-theme='light'] {
+  --so-felt: #e6dcc5;
+}
+/* fixed colors, the same in both themes */
+:root {
+  --so-slot: rgba(255, 255, 255, 0.03);
+}
 .so-wrap { width: min(100%, 720px); container-type: inline-size; }
 .so-board {
   --g: max(4px, 1.6cqi);
@@ -9,8 +20,8 @@
   min-height: calc(var(--g) * 3.5 + var(--chh) * 3.4);
   background:
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--c) 10%, transparent), transparent 70%),
-    #0b0816;
-  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--c) 45%, #000);
+    var(--so-felt);
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--c) 45%, var(--frame));
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -31,7 +42,7 @@
 }
 .so-stock.empty {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--so-slot);
 }
 .so-stock.empty::after {
   content: '\21BB'; position: absolute; inset: 0; display: grid; place-items: center;

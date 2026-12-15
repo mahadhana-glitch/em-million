@@ -1,6 +1,6 @@
 // Card art: a mole popping out of its hole on the lawn.
 export default {
-  palette: { g: '#3a7a3e', d: '#5a3418', m: '#c98a4b', k: '#05040b', n: '#ff4fd8', h: '#0b0816', w: '#ffffff' },
+  palette: { g: '#3a7a3e', d: '#5a3418', m: '#c98a4b', k: 'var(--screen)', n: 'var(--pink)', h: '#0b0816', w: '#ffffff' },
   pixels: [
     'gggggggggggggggg',
     'ggggg.dddd.ggggg',

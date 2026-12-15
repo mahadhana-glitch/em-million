@@ -1,6 +1,6 @@
 // Card art: a square radar with a blip on an outer ring.
 export default {
-  palette: { d: '#2a2550', y: '#ffd23f' },
+  palette: { d: 'var(--tile-2)', y: 'var(--yellow)' },
   pixels: [
     '..cccccccccccyy.',
     '..c.........cyy.',

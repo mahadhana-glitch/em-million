@@ -3,6 +3,7 @@
 // the angle. Three computer levels; your win / loss record is kept per level.
 import './style.css';
 import { onlineMatch } from '../../src/online/match.js';
+import { readColors, tint, onThemeChange } from '../../src/theme.js';
 
 const W = 480;
 const H = 320;
@@ -226,21 +227,27 @@ export default {
       [...DIGITS[n]].forEach((b, i) => { if (b === '1') ctx.fillRect(x + (i % 3) * s, y + Math.floor(i / 3) * s, s, s); });
     }
 
+    // Colors come from the theme (src/theme.js); a theme change repaints.
+    const look = () => readColors(['screen', 'tile-2', 'pink', 'cyan', 'hi']);
+    api.onCleanup(onThemeChange(() => draw()));
+
     function draw() {
-      ctx.fillStyle = '#05040b';
+      const P = look();
+      const color = api.game.color;
+      ctx.fillStyle = P.screen;
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#2a2550';
+      ctx.fillStyle = P['tile-2'];
       for (let y = 4; y < H; y += 16) ctx.fillRect(W / 2 - 2, y, 4, 8);
-      digit(Math.min(myScore(), 9), W / 2 - 48, 16, 6, '#ff4fd8');
-      digit(Math.min(theirScore(), 9), W / 2 + 30, 16, 6, '#39f3ff');
+      digit(Math.min(myScore(), 9), W / 2 - 48, 16, 6, P.pink);
+      digit(Math.min(theirScore(), 9), W / 2 + 30, 16, 6, P.cyan);
       // online as the guest, mirror the court so your paddle is on the left
       const mirror = onlineMode && !amHost;
       ctx.save();
       if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
       // paddles: yours pink, the other cyan
-      ctx.fillStyle = mine() === you ? '#ff4fd8' : '#39f3ff';
+      ctx.fillStyle = mine() === you ? P.pink : P.cyan;
       ctx.fillRect(16, Math.round(you.y), PW, PH);
-      ctx.fillStyle = mine() === cpu ? '#ff4fd8' : '#39f3ff';
+      ctx.fillStyle = mine() === cpu ? P.pink : P.cyan;
       ctx.fillRect(W - 16 - PW, Math.round(cpu.y), PW, PH);
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.fillRect(16, Math.round(you.y), 2, PH);
@@ -252,13 +259,13 @@ export default {
         ctx.fillRect(Math.round(t.x), Math.round(t.y), BALL, BALL);
       });
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = P.hi;
       ctx.fillRect(Math.round(ball.x), Math.round(ball.y), BALL, BALL);
       ctx.restore();
       if (state === 'ready' || state === 'paused') {
-        ctx.fillStyle = 'rgba(5,4,11,0.6)';
+        ctx.fillStyle = tint('--wash', 0.6);
         ctx.fillRect(0, H / 2 + 24, W, 44);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = P.hi;
         ctx.font = '12px "Press Start 2P", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(state === 'ready' ? 'SERVE!' : 'PAUSED', W / 2, H / 2 + 52);

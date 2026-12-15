@@ -1,6 +1,6 @@
 // Card art: a well with a few stacked rows, a gap, and a long piece falling in.
 export default {
-  palette: { p: '#ff4fd8', t: '#39f3ff', y: '#ffd23f', g: '#3dff8b', o: '#ff9f1c', d: '#2a2550' },
+  palette: { p: 'var(--pink)', t: 'var(--cyan)', y: 'var(--yellow)', g: 'var(--green)', o: 'var(--orange)', d: 'var(--tile-2)' },
   pixels: [
     'd.......p.....d.',
     'd.......p.....d.',

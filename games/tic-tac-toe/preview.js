@@ -1,6 +1,6 @@
 // Card art: a board mid-game, X about to win on the diagonal.
 export default {
-  palette: { p: '#ff4fd8', t: '#39f3ff' },
+  palette: { p: 'var(--pink)', t: 'var(--cyan)' },
   pixels: [
     '..c....c....c...',
     'p.p.c.....c.tt..',

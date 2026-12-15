@@ -7,8 +7,8 @@ import { onlineMatch } from '../../src/online/match.js';
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const MODES = { easy: 'EASY', hard: 'HARD', two: '2 PLAYERS', online: 'ONLINE' };
 const MARK = {
-  X: pixelSVG(['x....x', '.x..x.', '..xx..', '..xx..', '.x..x.', 'x....x'], { x: '#ff4fd8' }, { className: 'tt-mark' }),
-  O: pixelSVG(['.oooo.', 'o....o', 'o....o', 'o....o', 'o....o', '.oooo.'], { o: '#39f3ff' }, { className: 'tt-mark' }),
+  X: pixelSVG(['x....x', '.x..x.', '..xx..', '..xx..', '.x..x.', 'x....x'], { x: 'var(--pink)' }, { className: 'tt-mark' }),
+  O: pixelSVG(['.oooo.', 'o....o', 'o....o', 'o....o', 'o....o', '.oooo.'], { o: 'var(--cyan)' }, { className: 'tt-mark' }),
 };
 
 export function winner(b) {

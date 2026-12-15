@@ -1,5 +1,5 @@
 export default {
-  palette: { w: '#ffffff' },
+  palette: { w: 'var(--hi)' },
   pixels: [
     '................',
     '.......cc.......',

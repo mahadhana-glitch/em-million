@@ -14,5 +14,5 @@
 .sf-touch [data-k='left'] { grid-column: 1; }
 .sf-touch [data-k='down'] { grid-column: 2 / span 2; }
 .sf-touch .px-btn.down { background: color-mix(in srgb, var(--c) 40%, var(--panel)); transform: translateY(2px); }
-.sf-drop { --c: #ff4fd8; }
+.sf-drop { --c: var(--pink); }
 @media (pointer: coarse) { .sf-touch { display: grid; } }

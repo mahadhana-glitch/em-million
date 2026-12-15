@@ -1,8 +1,21 @@
-.wt-clue { width: min(100%, 380px); padding: 8px 12px; text-align: center; background: #120f26; box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--c) 45%, #000); }
+/* colors: dark theme, then light ("arcade in daylight"); shared tokens are in src/styles.css */
+:root {
+  --wt-clue: #120f26;
+  --wt-cell: #1b1736;
+  --wt-trail: #ffd23f;
+  --wt-ink: #0b0816;
+}
+:root[data-theme='light'] {
+  --wt-clue: #fbf6ea;
+  --wt-cell: #e9dec7;
+  --wt-trail: #f0c64a;
+  --wt-ink: #221a2e;
+}
+.wt-clue { width: min(100%, 380px); padding: 8px 12px; text-align: center; background: var(--wt-clue); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--c) 45%, var(--frame)); }
 .wt-clue-k { margin: 0 0 4px; font-family: var(--font-pixel); font-size: 9px; color: var(--c); }
-.wt-clue-t { margin: 0; font-size: 26px; line-height: 1.05; color: #fff; }
+.wt-clue-t { margin: 0; font-size: 26px; line-height: 1.05; color: var(--hi); }
 .wt-wrap { position: relative; width: min(100%, 372px); }
-.wt-word { margin: 0 0 6px; min-height: 22px; text-align: center; font-family: var(--font-pixel); font-size: 16px; letter-spacing: 2px; color: #fff; }
+.wt-word { margin: 0 0 6px; min-height: 22px; text-align: center; font-family: var(--font-pixel); font-size: 16px; letter-spacing: 2px; color: var(--hi); }
 .wt-toast {
   position: absolute;
   top: -6px;
@@ -13,11 +26,11 @@
   padding: 8px 14px;
   font-family: var(--font-pixel);
   font-size: 10px;
-  color: #0b0816;
+  color: var(--bg);
   visibility: hidden;
   pointer-events: none;
 }
-.wt-toast.show { visibility: visible; background: #ece8ff; }
+.wt-toast.show { visibility: visible; background: var(--text); }
 .wt-board {
   position: relative;
   width: 100%;
@@ -30,15 +43,15 @@
 .wt-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wt-lines polyline { fill: none; stroke-width: 0.3; stroke-linecap: square; stroke-linejoin: miter; }
 .wt-lines .theme { stroke: var(--c); }
-.wt-lines .trail { stroke: #ffd23f; }
-.wt-lines .sel { stroke: #ece8ff; }
+.wt-lines .trail { stroke: var(--yellow); }
+.wt-lines .sel { stroke: var(--text); }
 .wt-cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(8, 1fr); }
 .wt-cell {
   position: relative;
   border: 0;
   padding: 0;
   background: transparent;
-  color: #fff;
+  color: var(--hi);
   font-family: var(--font-pixel);
   font-size: clamp(14px, 4.4vw, 18px);
   cursor: pointer;
@@ -49,26 +62,27 @@
   position: absolute;
   inset: 13%;
   z-index: -1;
-  background: #1b1736;
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3);
+  background: var(--wt-cell);
+  box-shadow: inset 0 -4px 0 rgb(var(--shade) / 0.3);
 }
 .wt-cells { z-index: 1; isolation: isolate; }
-.wt-cell:hover::before { background: #2a2550; }
-.wt-cell.sel { color: #0b0816; }
-.wt-cell.sel::before { background: #ece8ff; }
-.wt-cell.theme, .wt-cell.trail { color: #0b0816; cursor: default; }
+.wt-cell:hover::before { background: var(--tile-2); }
+.wt-cell.sel { color: var(--bg); }
+.wt-cell.sel::before { background: var(--text); }
+.wt-cell.theme, .wt-cell.trail { color: var(--on-c); cursor: default; }
+.wt-cell.trail { color: var(--wt-ink); }
 .wt-cell.theme::before { background: var(--c); }
-.wt-cell.trail::before { background: #ffd23f; }
-.wt-cell.hint::before { outline: 3px dashed #ffd23f; outline-offset: 2px; }
+.wt-cell.trail::before { background: var(--wt-trail); }
+.wt-cell.hint::before { outline: 3px dashed var(--yellow); outline-offset: 2px; }
 .wt-cell:disabled { opacity: 1; }
 .wt-count { margin: 8px 0 0; font-family: var(--font-pixel); font-size: 9px; color: var(--muted); }
 .wt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .wt-actions .px-btn { font-size: 9px; min-height: 40px; display: inline-flex; align-items: center; gap: 8px; }
 .wt-actions .px-btn:disabled { opacity: 0.45; cursor: default; }
-.wt-hint.ready, .wt-enter:not(:disabled) { background: var(--c); color: #0b0816; }
+.wt-hint.ready, .wt-enter:not(:disabled) { background: var(--c); color: var(--on-c); }
 .wt-meter { display: inline-flex; gap: 3px; }
-.wt-meter i { width: 8px; height: 8px; background: #2a2550; box-shadow: inset 0 0 0 1px var(--c); }
+.wt-meter i { width: 8px; height: 8px; background: var(--tile-2); box-shadow: inset 0 0 0 1px var(--c); }
 .wt-meter i.on { background: var(--c); }
-.wt-hint.ready .wt-meter i { background: #0b0816; box-shadow: none; }
+.wt-hint.ready .wt-meter i { background: var(--on-c); box-shadow: none; }
 .wt-share { margin: 10px 0 0; font-size: 22px; letter-spacing: 2px; }
 @keyframes wt-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }

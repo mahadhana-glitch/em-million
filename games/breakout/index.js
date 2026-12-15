@@ -1,9 +1,11 @@
 // Breakout: paddle, ball, bricks. Three lives; clear the wall to level up.
+import { readColors, cssVar, glowLevel, tint, onThemeChange } from '../../src/theme.js';
 const W = 480;
 const H = 400;
 const COLS = 10;
 const ROWS = 6;
-const ROW_COLORS = ['#ff4f8b', '#ff7a4f', '#ffd23f', '#3dff8b', '#39f3ff', '#b18cff'];
+// Brick rows, top to bottom: theme tokens, read from CSS (deeper in light mode).
+const ROW_VARS = ['--rose', '--coral', '--yellow', '--green', '--cyan', '--lilac'];
 const ROW_POINTS = [60, 50, 40, 30, 20, 10];
 
 export default {
@@ -151,12 +153,17 @@ export default {
       });
     }
 
+    // Colors come from the theme (src/theme.js); a theme change repaints.
+    const look = () => ({ ...readColors(['screen', 'muted', 'hi']), rows: ROW_VARS.map(cssVar) });
+    api.onCleanup(onThemeChange(() => draw()));
+
     function draw() {
-      ctx.fillStyle = '#05040b';
+      const P = look();
+      ctx.fillStyle = P.screen;
       ctx.fillRect(0, 0, W, H);
       // HUD inside the field
       ctx.font = '10px "Press Start 2P", monospace';
-      ctx.fillStyle = '#a9a2d0';
+      ctx.fillStyle = P.muted;
       ctx.textAlign = 'left';
       ctx.fillText(`LVL ${level}`, 10, 24);
       ctx.textAlign = 'right';
@@ -166,7 +173,7 @@ export default {
       }
       for (const b of bricks) {
         if (!b.alive) continue;
-        ctx.fillStyle = ROW_COLORS[b.row];
+        ctx.fillStyle = P.rows[b.row];
         ctx.fillRect(b.x, b.y, b.w, b.h);
         ctx.fillStyle = 'rgba(255,255,255,0.35)';
         ctx.fillRect(b.x, b.y, b.w, 2);
@@ -175,15 +182,15 @@ export default {
       }
       ctx.fillStyle = api.game.color;
       ctx.shadowColor = api.game.color;
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = 10 * glowLevel();
       ctx.fillRect(paddle.x - PW / 2, PY, PW, PH);
       ctx.shadowBlur = 0;
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = P.hi;
       ctx.fillRect(Math.round(ball.x - R), Math.round(ball.y - R), R * 2, R * 2);
       if (state === 'paused') {
-        ctx.fillStyle = 'rgba(5,4,11,0.6)';
+        ctx.fillStyle = tint('--wash', 0.6);
         ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = P.hi;
         ctx.textAlign = 'center';
         ctx.font = '16px "Press Start 2P", monospace';
         ctx.fillText('PAUSED', W / 2, H / 2 + 40);

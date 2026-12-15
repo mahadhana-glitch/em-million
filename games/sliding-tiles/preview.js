@@ -1,6 +1,6 @@
 // Card art: a 4x4 tile board with a gap, two tiles already home.
 export default {
-  palette: { d: '#2a2550', w: '#ece8ff' },
+  palette: { d: 'var(--tile-2)', w: 'var(--text)' },
   pixels: [
     'cccc.cccc.dddd..',
     'cwcc.ccwc.dwwd..',

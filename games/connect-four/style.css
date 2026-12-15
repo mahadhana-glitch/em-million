@@ -1,3 +1,13 @@
+/* fixed colors, the board and discs: the same in both themes */
+:root {
+  --c4-board: #1b2a6b;
+  --c4-board-edge: #2d45a8;
+  --c4-board-glow: rgba(91, 140, 255, 0.25);
+  --c4-shine: rgba(255, 255, 255, 0.35);
+  --c4-you: #5b8cff;
+  --c4-cpu: #ffd23f;
+  --c4-win: #fff;
+}
 .c4-wrap { width: min(100%, 490px); }
 .c4-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 0 10px 8px; }
 .c4-colbtn {
@@ -15,7 +25,7 @@
   opacity: 0.25;
   clip-path: polygon(0 0, 100% 0, 100% 40%, 50% 100%, 0 40%);
 }
-.c4-colbtn:hover i, .c4-colbtn.hover i, .c4-colbtn:focus-visible i { opacity: 1; filter: drop-shadow(0 0 4px var(--c)); }
+.c4-colbtn:hover i, .c4-colbtn.hover i, .c4-colbtn:focus-visible i { opacity: 1; filter: drop-shadow(0 0 calc(4px * var(--glow)) var(--c)); }
 .c4-colbtn:disabled { cursor: default; }
 .c4-colbtn:disabled i { opacity: 0.08; }
 .c4-board {
@@ -23,13 +33,13 @@
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
   padding: 10px;
-  background: #1b2a6b;
-  box-shadow: inset 0 0 0 4px #2d45a8, 0 0 24px rgba(91, 140, 255, 0.25);
+  background: var(--c4-board);
+  box-shadow: inset 0 0 0 4px var(--c4-board-edge), 0 0 calc(24px * var(--glow)) var(--c4-board-glow);
   overflow: hidden;
 }
 .c4-cell {
   aspect-ratio: 1;
-  background: #06050d;
+  background: var(--screen);
   cursor: pointer;
   /* chunky octagon hole */
   clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
@@ -42,13 +52,13 @@
   inset: 0;
   clip-path: inherit;
   background: var(--disc);
-  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.3), inset 0 5px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 -6px 0 rgb(var(--shade) / 0.3), inset 0 5px 0 var(--c4-shine);
 }
-.c4-cell.you { --disc: #5b8cff; }
-.c4-cell.cpu { --disc: #ffd23f; }
+.c4-cell.you { --disc: var(--c4-you); }
+.c4-cell.cpu { --disc: var(--c4-cpu); }
 .c4-cell.drop::after { animation: c4-fall calc(0.07s * var(--fall) + 0.08s) steps(6) both; }
 .c4-cell.win::after { animation: c4-win 0.5s steps(1) infinite; }
 @keyframes c4-fall { from { transform: translateY(calc(-110% * var(--fall))); } }
-@keyframes c4-win { 50% { background: #fff; } }
+@keyframes c4-win { 50% { background: var(--c4-win); } }
 .c4-cell.drop { clip-path: none; }
 .c4-cell.drop::after { clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%); }

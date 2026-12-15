@@ -1,4 +1,5 @@
 // Snake: eat the glowing dots, grow, avoid walls and your own tail.
+import { readColors, glowLevel, tint, onThemeChange } from '../../src/theme.js';
 const COLS = 20;
 const ROWS = 20;
 const CELL = 20;
@@ -11,7 +12,6 @@ export default {
     'Space or P pauses.',
   ],
   mount(stage, api) {
-    const color = api.game.color;
     stage.innerHTML = `
       <div style="width:min(100%, 480px)"><canvas class="game-canvas" width="${COLS * CELL}" height="${ROWS * CELL}" aria-label="Snake board" role="img"></canvas></div>
       <div class="dpad" aria-label="Direction pad">
@@ -126,22 +126,28 @@ export default {
       }
     }
 
+    // Colors come from the theme (src/theme.js); a theme change repaints.
+    const look = () => readColors({ screen: '--screen', check: '--screen-check', food: '--pink', head: '--snake-head', hi: '--hi' });
+    api.onCleanup(onThemeChange(() => draw()));
+
     function draw() {
-      ctx.fillStyle = '#05040b';
+      const P = look();
+      const color = api.game.color;
+      ctx.fillStyle = P.screen;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#100d22';
+      ctx.fillStyle = P.check;
       for (let y = 0; y < ROWS; y++) for (let x = (y % 2); x < COLS; x += 2) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
       if (food) {
         // the food is the em.million. dot
         const pulse = (tick % 6) < 3 ? 0 : 2;
-        ctx.fillStyle = '#ff4fd8';
-        ctx.shadowColor = '#ff4fd8';
-        ctx.shadowBlur = 12;
+        ctx.fillStyle = P.food;
+        ctx.shadowColor = P.food;
+        ctx.shadowBlur = 12 * glowLevel();
         ctx.fillRect(food.x * CELL + 4 + pulse / 2, food.y * CELL + 4 + pulse / 2, CELL - 8 - pulse, CELL - 8 - pulse);
         ctx.shadowBlur = 0;
       }
       snake.forEach((s, i) => {
-        ctx.fillStyle = i === 0 ? '#eafff2' : color;
+        ctx.fillStyle = i === 0 ? P.head : color;
         ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2);
         ctx.fillStyle = 'rgba(0,0,0,0.25)';
         ctx.fillRect(s.x * CELL + 1, s.y * CELL + CELL - 5, CELL - 2, 4);
@@ -149,15 +155,15 @@ export default {
       // eyes
       const h = snake[0];
       const [dx, dy] = DIRS[dir];
-      ctx.fillStyle = '#05040b';
+      ctx.fillStyle = P.screen;
       const ex = h.x * CELL + 8 + dx * 4;
       const ey = h.y * CELL + 8 + dy * 4;
       ctx.fillRect(ex - (dy ? 4 : 0), ey - (dx ? 4 : 0), 4, 4);
       ctx.fillRect(ex + (dy ? 4 : 0), ey + (dx ? 4 : 0), 4, 4);
       if (state === 'paused') {
-        ctx.fillStyle = 'rgba(5,4,11,0.6)';
+        ctx.fillStyle = tint('--wash', 0.6);
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = P.hi;
         ctx.font = '16px "Press Start 2P", monospace';
         ctx.textAlign = 'center';
         ctx.fillText('PAUSED', canvas.width / 2, canvas.height / 2);

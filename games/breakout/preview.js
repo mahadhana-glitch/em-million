@@ -1,5 +1,5 @@
 export default {
-  palette: { p: '#ff4f8b', o: '#ff7a4f', y: '#ffd23f', g: '#3dff8b', w: '#ffffff' },
+  palette: { p: 'var(--rose)', o: 'var(--coral)', y: 'var(--yellow)', g: 'var(--green)', w: 'var(--hi)' },
   pixels: [
     '................',
     '.ppp.ppp.ppp.pp.',

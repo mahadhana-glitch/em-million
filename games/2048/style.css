@@ -1,3 +1,30 @@
+/* colors: dark theme, then light ("arcade in daylight"); shared tokens are in src/styles.css */
+:root {
+  --t48-board: #120e24;
+  --t48-empty: #1d1838;
+  --t48-ink: #0b0816;
+}
+:root[data-theme='light'] {
+  --t48-board: #d6c6a5;
+  --t48-empty: #ebe0c8;
+  --t48-ink: #221a2e;
+}
+/* fixed colors, tile colors with dark text: the same in both themes */
+:root {
+  --t48-v2: #d9d2ff;
+  --t48-v4: #b7a8ff;
+  --t48-v8: #ffb14a;
+  --t48-v16: #ff9f1c;
+  --t48-v32: #ff6b4a;
+  --t48-v64: #ff3f5b;
+  --t48-v128: #ffd23f;
+  --t48-v256: #e8ff3f;
+  --t48-v512: #3dff8b;
+  --t48-v1024: #39f3ff;
+  --t48-v2048: #ff4fd8;
+  --t48-white: #fff;
+  --t48-shine: rgba(255, 255, 255, 0.22);
+}
 .t48-board {
   --gap: 10px;
   width: min(100%, 440px);
@@ -7,8 +34,8 @@
   grid-template-rows: repeat(4, 1fr);
   gap: var(--gap);
   padding: var(--gap);
-  background: #120e24;
-  outline: 4px solid color-mix(in srgb, var(--c) 55%, #000);
+  background: var(--t48-board);
+  outline: 4px solid color-mix(in srgb, var(--c) 55%, var(--frame));
   touch-action: none;
   user-select: none;
 }
@@ -16,25 +43,25 @@
 .t48-tile {
   display: grid;
   place-items: center;
-  background: #1d1838;
+  background: var(--t48-empty);
   font-family: var(--font-pixel);
   font-size: clamp(14px, 4.4vw, 26px);
-  color: #0b0816;
-  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.28), inset 0 4px 0 rgba(255, 255, 255, 0.22);
+  color: var(--t48-ink);
+  box-shadow: inset 0 -5px 0 rgb(var(--shade) / 0.28), inset 0 4px 0 var(--t48-shine);
 }
-.t48-tile:not([class*='v']) { box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.3); }
-.t48-tile.v2 { background: #d9d2ff; }
-.t48-tile.v4 { background: #b7a8ff; }
-.t48-tile.v8 { background: #ffb14a; }
-.t48-tile.v16 { background: #ff9f1c; }
-.t48-tile.v32 { background: #ff6b4a; }
-.t48-tile.v64 { background: #ff3f5b; color: #fff; }
-.t48-tile.v128 { background: #ffd23f; font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 14px #ffd23f, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
-.t48-tile.v256 { background: #e8ff3f; font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 16px #e8ff3f, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
-.t48-tile.v512 { background: #3dff8b; font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 18px #3dff8b, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
-.t48-tile.v1024 { background: #39f3ff; font-size: clamp(10px, 3vw, 18px); box-shadow: 0 0 20px #39f3ff, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
-.t48-tile.v2048 { background: #ff4fd8; color: #fff; font-size: clamp(10px, 3vw, 18px); box-shadow: 0 0 26px #ff4fd8, inset 0 -5px 0 rgba(0, 0, 0, 0.28); }
-.t48-tile.vbig { background: #fff; font-size: clamp(9px, 2.4vw, 15px); box-shadow: 0 0 26px #fff; }
+.t48-tile:not([class*='v']) { box-shadow: inset 0 3px 0 rgb(var(--shade) / 0.3); }
+.t48-tile.v2 { background: var(--t48-v2); }
+.t48-tile.v4 { background: var(--t48-v4); }
+.t48-tile.v8 { background: var(--t48-v8); }
+.t48-tile.v16 { background: var(--t48-v16); }
+.t48-tile.v32 { background: var(--t48-v32); }
+.t48-tile.v64 { background: var(--t48-v64); color: var(--t48-white); }
+.t48-tile.v128 { background: var(--t48-v128); font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 calc(14px * var(--glow)) var(--t48-v128), inset 0 -5px 0 rgb(var(--shade) / 0.28); }
+.t48-tile.v256 { background: var(--t48-v256); font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 calc(16px * var(--glow)) var(--t48-v256), inset 0 -5px 0 rgb(var(--shade) / 0.28); }
+.t48-tile.v512 { background: var(--t48-v512); font-size: clamp(12px, 3.8vw, 22px); box-shadow: 0 0 calc(18px * var(--glow)) var(--t48-v512), inset 0 -5px 0 rgb(var(--shade) / 0.28); }
+.t48-tile.v1024 { background: var(--t48-v1024); font-size: clamp(10px, 3vw, 18px); box-shadow: 0 0 calc(20px * var(--glow)) var(--t48-v1024), inset 0 -5px 0 rgb(var(--shade) / 0.28); }
+.t48-tile.v2048 { background: var(--t48-v2048); color: var(--t48-white); font-size: clamp(10px, 3vw, 18px); box-shadow: 0 0 calc(26px * var(--glow)) var(--t48-v2048), inset 0 -5px 0 rgb(var(--shade) / 0.28); }
+.t48-tile.vbig { background: var(--t48-white); font-size: clamp(9px, 2.4vw, 15px); box-shadow: 0 0 calc(26px * var(--glow)) var(--t48-white); }
 .t48-tile.new { animation: t48-pop 0.16s steps(3); }
 .t48-tile.merged { animation: t48-merge 0.16s steps(3); }
 @keyframes t48-pop { from { transform: scale(0.3); } }

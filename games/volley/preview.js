@@ -1,6 +1,6 @@
 // Card art: two paddles, the dashed center line and the ball mid-rally.
 export default {
-  palette: { p: '#ff4fd8', t: '#39f3ff', d: '#2a2550', w: '#ffffff' },
+  palette: { p: 'var(--pink)', t: 'var(--cyan)', d: 'var(--tile-2)', w: 'var(--hi)' },
   pixels: [
     '.......d........',
     '.p.....d........',

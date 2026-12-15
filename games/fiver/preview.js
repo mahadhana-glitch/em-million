@@ -5,6 +5,6 @@ const rows = ['................'];
 guesses.forEach((g) => { rows.push(tileRow(g), tileRow(g), '................'); });
 rows.push('.' + 'kk.'.repeat(4) + 'kk' + '.', '.' + 'kk.'.repeat(4) + 'kk' + '.');
 export default {
-  palette: { g: '#24b35f', y: '#d4a514', a: '#3a3550', k: '#2a2550' },
+  palette: { g: '#24b35f', y: '#d4a514', a: 'var(--tile-2)', k: 'var(--tile-2)' },
   pixels: rows,
 };

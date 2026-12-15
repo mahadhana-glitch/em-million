@@ -1,3 +1,18 @@
+/* colors: dark theme, then light ("arcade in daylight"); shared tokens are in src/styles.css */
+:root {
+  --mm-back: #1a1436;
+  --mm-back-hover: #261d4d;
+  --mm-shine: #ffffff;
+}
+:root[data-theme='light'] {
+  --mm-back: #f4dfee;
+  --mm-back-hover: #ecd0e4;
+  --mm-shine: #fdf9f0;
+}
+/* fixed colors, the same in both themes */
+:root {
+  --mm-stripe: rgba(255, 107, 240, 0.12);
+}
 .mm-info { display: flex; gap: 24px; font-family: var(--font-pixel); font-size: 11px; color: var(--c); }
 .mm-board {
   width: min(100%, 480px);
@@ -31,23 +46,23 @@
   place-items: center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--c) 70%, #000);
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--c) 70%, var(--frame));
 }
 .mm-back {
   background:
-    repeating-linear-gradient(45deg, transparent 0 6px, rgba(255, 107, 240, 0.12) 6px 12px),
-    #1a1436;
+    repeating-linear-gradient(45deg, transparent 0 6px, var(--mm-stripe) 6px 12px),
+    var(--mm-back);
   grid-auto-flow: column;
   gap: 10%;
   align-content: center;
   justify-content: center;
 }
-.mm-back i { display: block; width: 12px; height: 12px; background: var(--pink); box-shadow: 0 0 6px var(--pink); }
-.mm-back i + i { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
-.mm-card:hover:not(.up) .mm-back { background-color: #261d4d; }
-.mm-front { background: #0b0816; transform: rotateY(180deg); }
+.mm-back i { display: block; width: 12px; height: 12px; background: var(--pink); box-shadow: 0 0 calc(6px * var(--glow)) var(--pink); }
+.mm-back i + i { background: var(--cyan); box-shadow: 0 0 calc(6px * var(--glow)) var(--cyan); }
+.mm-card:hover:not(.up) .mm-back { background-color: var(--mm-back-hover); }
+.mm-front { background: var(--screen); transform: rotateY(180deg); }
 .mm-front svg { width: 70%; height: auto; }
-.mm-card.done .mm-front { box-shadow: inset 0 0 0 4px var(--c), 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); }
+.mm-card.done .mm-front { box-shadow: inset 0 0 0 4px var(--c), 0 0 calc(14px * var(--glow)) color-mix(in srgb, var(--c) 60%, transparent); }
 
 /* With reduced motion, swap faces instantly instead of rotating. */
 @media (prefers-reduced-motion: reduce) {
