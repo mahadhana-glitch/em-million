@@ -6,6 +6,7 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 - Never use the names Wordle, Connections, Strands, Spangram, Asteroids, Pong, Tetris or "tetromino", or any NYT or Atari branding. All art is original, drawn in code.
 - Play-test before committing: `npm run dev`, then `npm run playtest -- http://localhost:<port>/` (zero console errors). After a deploy, `npm run livetest` checks the live site.
 - Keep Lighthouse at 100 and keep reduced-motion behavior.
+- After finishing any feature, update this file if anything here changed.
 - Commit in logical steps. Push only when asked: `git -c credential.helper='!/opt/homebrew/bin/gh auth git-credential' push origin main`.
 
 ## Supabase (online play)
@@ -14,3 +15,49 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 - **Legacy `anon` and `service_role` keys are turned OFF** (since 2026-12-15). Don't turn them back on, and don't write code that expects a JWT-style key (`eyJ…`).
 - The secret key (`server`, rolled 2026-12-15) is never used by the site. Never put it in the site, `.env`, the repo, logs or chat, and never print key listings: when the Management API is needed, print only key ids, names and types.
 - Anonymous sign-ins are limited to 30 an hour per network. The tests reuse saved sign-ins in `node_modules/.cache`; a run of HTTP 429s means the limit was hit.
+
+## Decisions and history
+
+### Look and naming
+- **Theme:** the site started bright and playful and switched early on to **retro arcade**. The pink and cyan dots are the signature motif.
+- **Hero:** the text-cell flower (a "peony" made of the letters of "em.million.", in site pink and neon green), merged with the daily featured game.
+- **Original names** instead of famous ones: Fiver, Grouped, Wordtrail, Rockblast, Mole Bonk (not "Whack-a-Mole", too close to the "Whac-A-Mole" trademark), Volley, Stackfall. Any new clone-style game gets an original name *and* an original look.
+
+### How games work
+- **Daily puzzles** are the same for everyone that day, with a practice mode alongside.
+- **Cards** got its own category tab (2026-12-14). Shared card code lives in `src/cards/`, so FreeCell or Spider only need a rules file and a layout.
+
+### Online play
+- **Backend:** Supabase, free plan (chosen 2026-12-14). Online 2-player covers Tic-Tac-Toe, Connect Four, Chess, Checkers and Volley.
+- **Rooms are link-only:** no chat and no accounts. Players are "You" and "Friend", or optional 3-letter initials that pass a word filter.
+- **Moves:** every move is checked on both devices, and an illegal move stops the game. Volley is real time: each device judges its own paddle, and the host keeps score in the database.
+- **Leaving and reconnecting:** a refresh or closed tab keeps you in the room, so the link reconnects. After 12 s the friend sees "FRIEND LEFT?" with KEEP WAITING. Leaving from inside the site closes the room at once.
+- **Clean-up:** rooms are deleted after a day without moves.
+- **Keep-awake:** a GitHub Action pings the database every 2 days so the free project doesn't pause. If Supabase is down, players get a friendly "online play is offline right now" message.
+- **Rejected:**
+  - **Leaderboards**, because scores can be faked. If they're ever added, use a weekly reset only.
+  - **Accounts**, to avoid storing logins.
+
+### Project history
+- **Up to 2026-12-13:** Wave 1, 8 games plus the portal.
+- **2026-12-14:** pre-launch polish (Lighthouse 100).
+  - Moved out of the home-folder repo into this repo, keeping the history.
+  - Deployed to GitHub Pages.
+  - The site address stays `mahadhana-glitch.github.io/em-million/`; a repo rename, the root domain and a custom domain were all considered and dropped.
+  - Wave 2: 7 games.
+- **2026-12-15:** Wave 3: Solitaire, Stackfall, Checkers, Sudoku, Volley.
+  - Supabase set up with the official CLI binary; Homebrew needed newer Command Line Tools.
+  - Online play shipped.
+  - The secret key was rolled, and the legacy keys were turned off (rules in the Supabase section above).
+
+### Future ideas (not started)
+- FreeCell and Spider, reusing `src/cards/`
+- Reversi
+- A Battleship-style game
+- Dots and Boxes
+- A math-equation guesser
+- A mini crossword
+- An invaders-style shooter
+- Simon
+- A typing test
+- Daily puzzle stats, which is next on the backlog
