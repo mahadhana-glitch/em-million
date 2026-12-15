@@ -14,7 +14,7 @@ begin
   insert into public.crowd_answers (day, prompt, kind, answer)
   select (r->>'day')::int, r->>'prompt', r->>'kind', r->>'answer'
     from jsonb_array_elements(p_rows) r
-  on conflict do nothing;  -- the only unique rule is one answer per prompt, day and kind
+  on conflict (player, day, prompt, kind) do nothing;
   get diagnostics n = row_count;
   return n;
 end $$;
