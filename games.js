@@ -182,4 +182,13 @@ export const games = [
     highScore: true,
     scorePad: 6,
   },
+  {
+    id: 'checkers',
+    title: 'Checkers',
+    category: 'Board',
+    description: 'Jump, capture and crown kings. Play the computer on Easy or Hard, or a friend.',
+    color: '#ff7a59',
+    highScore: false,
+    scoreLabel: 'RECORD',
+  },
 ];
