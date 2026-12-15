@@ -213,7 +213,7 @@ Tic-Tac-Toe, Connect Four, Chess, Checkers and Volley have an ONLINE button: it 
   VITE_SUPABASE_KEY=sb_publishable_...
   ```
 
-  For the live site, set the same two names as repo **variables** (Settings → Secrets and variables → Actions → Variables). Never put the secret / service-role key anywhere in the site. Without the values, the site still builds and the ONLINE screens say online play is off.
+  For the live site, set the same two names as repo **variables** (Settings → Secrets and variables → Actions → Variables). Never put the secret key anywhere in the site. The project's legacy `anon` / `service_role` keys are turned off, so only `sb_publishable_…` / `sb_secret_…` keys work. Without the values, the site still builds and the ONLINE screens say online play is off.
 - **Loading:** the Supabase client (about 220 KB) loads only when someone presses ONLINE or opens a room link.
 - **Volley online:** each device judges the ball at its own paddle and tells the other about hits and misses; paddles are sent about 20 times a second. The host keeps score in the database, so a refresh keeps the score.
 
