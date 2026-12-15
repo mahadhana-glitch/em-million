@@ -121,7 +121,12 @@ export function renderGamePage(app, game, room = null) {
     play(on ? 'coin' : 'click');
   });
 
-  loadGame(game.id)
+  // Paint the page (in its pixel font) first, then fetch the game's code:
+  // the title and frame show at once and never wait on the download.
+  const fontsReady = document.fonts?.ready || Promise.resolve();
+  const firstPaint = Promise.race([fontsReady, new Promise((r) => setTimeout(r, 1500))])
+    .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0)))));
+  firstPaint.then(() => (cancelled ? new Promise(() => {}) : loadGame(game.id)))
     .then((def) => {
       if (cancelled) return;
       $('#howto-body').innerHTML = `<ul>${(def.howTo || []).map((l) => `<li>${escapeHTML(l)}</li>`).join('')}</ul>`;
