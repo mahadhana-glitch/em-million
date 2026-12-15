@@ -24,6 +24,8 @@
 .cw-card p { margin: 0; }
 .cw-big { font-family: var(--font-pixel); font-size: clamp(13px, 3.6vw, 18px); color: var(--c); line-height: 1.5; }
 .cw-dim { color: var(--muted); }
+/* stands where START will be, at its exact size, so nothing jumps when it arrives */
+.cw-card .cw-wait-start { display: grid; place-items: center; height: 46.1875px; margin: 4px 0; font-family: var(--font-pixel); font-size: 10px; }
 .cw-wait { font-family: var(--font-pixel); font-size: 11px; color: var(--yellow); line-height: 1.6; }
 .cw-meta { width: 100%; display: flex; justify-content: space-between; font-family: var(--font-pixel); font-size: 9px; color: var(--muted); }
 .cw-timer { width: 100%; height: 10px; background: var(--tile); }

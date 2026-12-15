@@ -10,6 +10,7 @@ import { display } from './text.js';
 import { fetchCounts, queue, flush } from './net.js';
 import { withoutMine } from './score.js';
 import { escapeHTML } from '../pixel.js';
+import * as schedule from './schedule.js';
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -94,19 +95,27 @@ export function crowdGame(cfg) {
       }
 
       // ---------- intro ----------
-      function intro(resume = false) {
-        run.phase = 'intro';
-        const n = run.prompts.length;
+      // The intro card. It's also drawn early (see below), as soon as the small
+      // schedule module says how many prompts today has, so the page's main
+      // text shows without waiting for the prompt bank; `action` is then a
+      // loading line instead of the START button.
+      function introCard(n, action) {
         const what = mode.fields.length > 1 ? `one ${mode.fields.map((f) => f.label.toLowerCase()).join(' and one ')} answer` : cfg.goal;
         api.setStatus(mode.daily ? `${mode.label} #${day + 1}` : 'Practice');
         panel.innerHTML = `
           <div class="cw-card cw-intro">
             <p class="cw-big">${escapeHTML(mode.daily ? `${mode.label} #${day + 1}` : 'PRACTICE')}</p>
             <p>${n} prompts &middot; ${mode.seconds} seconds each</p>
-            <p>Give ${escapeHTML(what)}.</p>
+            <p elementtiming="cw-intro">Give ${escapeHTML(what)}.</p>
             <p class="cw-dim">${mode.daily ? 'Same prompts for everyone today.' : 'Random prompts. Nothing is sent.'}</p>
-            <button type="button" class="px-btn px-btn-big cw-start">${resume ? `CARRY ON (${run.i + 1}/${n})` : 'START'}</button>
+            ${action}
           </div>`;
+      }
+
+      function intro(resume = false) {
+        run.phase = 'intro';
+        const n = run.prompts.length;
+        introCard(n, `<button type="button" class="px-btn px-btn-big cw-start">${resume ? `CARRY ON (${run.i + 1}/${n})` : 'START'}</button>`);
         panel.querySelector('.cw-start').addEventListener('click', () => { api.sfx('coin'); play(); });
       }
 
@@ -360,6 +369,7 @@ export function crowdGame(cfg) {
         view = 0;
         api.store.set('mode', mode.key);
         if (lib) load();
+        else waitCard();
       }
 
       stage.querySelector('.toolbar').addEventListener('click', (e) => {
@@ -371,9 +381,32 @@ export function crowdGame(cfg) {
       });
       api.onCleanup(() => clearInterval(timer));
 
-      panel.innerHTML = '<div class="cw-card"><p class="cw-dim">LOADING PROMPTS...</p></div>';
       let gone = false;
-      const ready = Promise.all([import('./bank.js'), import('./schedule.js')]).then(([bank, schedule]) => {
+      // The schedule is small and part of this module, so the intro card is
+      // drawn at once; only the START button waits for the prompt bank.
+      function waitCard() {
+        introCard(mode.daily ? schedule.dailyIds(day)[mode.slice].length : mode.count, '<p class="cw-dim cw-wait-start">LOADING PROMPTS...</p>');
+      }
+      day = schedule.dayNumber();
+      waitCard();
+      // Fetch the bank only once the card's text is on screen, so the download
+      // never sits in front of the page's main text. START waits for it; the
+      // rest of the card doesn't. Chromium reports the paint (Element Timing);
+      // elsewhere, two frames and an idle moment stand in for it.
+      const afterPaint = new Promise((done) => {
+        const idle = () => (window.requestIdleCallback ? requestIdleCallback(done, { timeout: 300 }) : setTimeout(done, 50));
+        if (!PerformanceObserver.supportedEntryTypes?.includes('element')) {
+          requestAnimationFrame(() => requestAnimationFrame(idle));
+          return;
+        }
+        const timer = setTimeout(finish, 1000); // never wait long
+        const obs = new PerformanceObserver((list) => {
+          if (list.getEntries().some((e) => e.identifier === 'cw-intro')) finish();
+        });
+        function finish() { clearTimeout(timer); obs.disconnect(); done(); }
+        obs.observe({ type: 'element', buffered: true });
+      });
+      const ready = afterPaint.then(() => import('./bank.js')).then((bank) => {
         if (gone) return;
         lib = { ...bank, ...schedule };
         day = lib.dayNumber();
