@@ -31,6 +31,25 @@ try {
     const ok = await until(async () => (await A.$eval('h1, .game-title', (e) => e.textContent).catch(() => '')).length > 0 && (await A.$('#stage > *')) !== null, 8000);
     check(`${g.id} page loads`, ok);
   }
+  // Word games, real typing: a practice round (sends nothing) reads live counts
+  for (const [id, rowsSel] of [['same-brain', '.sb-row'], ['oddball', '.ob-radar']]) {
+    await A.goto(`${BASE}#/play/${id}`, { waitUntil: 'networkidle0' });
+    await A.waitForSelector('[data-mode="practice"]', { visible: true });
+    await A.click('[data-mode="practice"]');
+    await A.waitForSelector('.cw-start', { visible: true });
+    await A.click('.cw-start');
+    await A.waitForSelector('.cw-input');
+    await A.type('.cw-input', 'zzqx nothing');
+    await A.keyboard.press('Enter');
+    const refused = await until(async () => (await A.$eval('.cw-say', (e) => e.textContent).catch(() => '')) === 'NOT ON THE LIST. TRY ANOTHER.', 3000);
+    for (let i = 0; i < 12 && !(await A.$('.cw-results')); i++) {
+      if (await A.$('.cw-pass')) await A.click('.cw-pass').catch(() => {});
+      await sleep(150);
+    }
+    const done = await until(async () => !!(await A.$(rowsSel)), 20000);
+    const src = await A.$eval('.cw-src', (e) => e.textContent).catch(() => '');
+    check(`${id}: practice round plays and scores from live counts`, refused && done && !/OFFLINE/.test(src), src);
+  }
   // Tic-Tac-Toe online, real clicks only
   async function pair(id, btn) {
     await A.goto(`${BASE}#/play/${id}`, { waitUntil: 'networkidle0' });

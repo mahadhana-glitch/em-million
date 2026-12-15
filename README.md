@@ -9,6 +9,8 @@ A retro arcade game portal that runs in the browser. It's plain HTML, CSS and Ja
 | Fiver | Word | Daily five-letter word guessing game |
 | Grouped | Word | Sort 16 words into four hidden groups of four (daily + practice, 120 puzzles) |
 | Wordtrail | Word | Trace themed words through a 6×8 letter board; one trail word spans it edge to edge (daily + practice, 63 boards) |
+| Same Brain | Word | Name what most people would say: 10 daily prompts on a flipping game-show board, plus the Split Mind daily (one common, one rare answer) and practice |
+| Oddball | Word | Name what nobody else would: 7 daily prompts, rarity shown on a radar from Basic to Unheard of, plus practice |
 | Chess | Board | Play the computer (our own engine) |
 | Connect Four | Board | Drop discs, four in a row |
 | Tic-Tac-Toe | Board | Easy, Hard (never loses) or 2 players on one device |
@@ -51,11 +53,13 @@ npm run build:wordtrail    # Wordtrail: regenerate boards (+ bonus dictionary) f
 npm run check:wordtrail    # Wordtrail: verify every shipped board (--show N prints one)
 npm run build:sudoku       # Sudoku: regenerate the 3 x 365 puzzle bank (seeded)
 npm run check:sudoku       # Sudoku: every puzzle has exactly one solution and the right difficulty
+npm run check:crowd        # Same Brain / Oddball: 150+ prompts, top 10s on their lists, no ambiguous answers or repeated questions
+npm run build:crowd-sql    # Same Brain / Oddball: write a migration that syncs the database's answer lists with the prompts
 ```
 
 Card games share `src/cards/` (deck and seeded shuffle, card faces, drag-or-tap controller), so FreeCell or Spider only need their own rules file. The homepage's meta description, the no-JavaScript game list and the footer privacy note are generated from `games.js` at build time (see `siteText()` in `vite.config.js`).
 
-With a `.env` (see Online play below), the play-test also plays every online game between two separate browsers against the real database: pairing from the link, moves, wins on both screens, rematch, a refresh mid-game, a friend leaving, and a rule-breaking move being stopped. After a deploy, `npm run livetest` checks the live site with real clicks: every page loads, and two browsers play online Tic-Tac-Toe and Volley against each other. `npm run check:online` checks the database rules: a third person can't read, join, move in or listen to someone else's room. Both reuse saved test sign-ins (in `node_modules/.cache`), because Supabase allows 30 new anonymous sign-ins an hour per network.
+With a `.env` (see Online play below), the play-test also plays every online game between two separate browsers against the real database: pairing from the link, moves, wins on both screens, rematch, a refresh mid-game, a friend leaving, and a rule-breaking move being stopped. After a deploy, `npm run livetest` checks the live site with real clicks: every page loads, and two browsers play online Tic-Tac-Toe and Volley against each other. `npm run check:online` checks the database rules: a third person can't read, join, move in or listen to someone else's room, and the word games' answers can only be added once, only from the list, never read one by one. The play-test also runs Same Brain and Oddball live (on test-only prompts, so real counts are untouched) and with the database blocked (the offline path). Both reuse saved test sign-ins (in `node_modules/.cache`), because Supabase allows 30 new anonymous sign-ins an hour per network.
 
 The Wordtrail builder is seeded, so rebuilding gives the same boards. To add a theme, add `[clue, TRAIL WORD, 'POOL OF WORDS']` to `scripts/wordtrail-themes.mjs`, then build and check. Grouped puzzles live in `games/grouped/puzzles.js` (easiest group first); run the checker after editing.
 
@@ -98,6 +102,9 @@ src/
   storage.js        localStorage (always wrapped in try/catch) + favorites + scores
   sound.js          8-bit sound effects made with the Web Audio API
   pixel.js          pixel-art helpers (text rows -> SVG)
+  cards/            shared card-game code (deck, faces, drag-or-tap)
+  online/           Supabase client and link-only rooms
+  crowd/            the daily word games' prompt bank, matching, schedule, scoring and answer counts
   styles.css        the arcade look
 games/<id>/
   index.js          the game (loaded only when someone opens it)
@@ -217,9 +224,22 @@ Tic-Tac-Toe, Connect Four, Chess, Checkers and Volley have an ONLINE button: it 
 - **Loading:** the Supabase client (about 220 KB) loads only when someone presses ONLINE or opens a room link.
 - **Volley online:** each device judges the ball at its own paddle and tells the other about hits and misses; paddles are sent about 20 times a second. The host keeps score in the database, so a refresh keeps the score.
 
+## Same Brain and Oddball (answer counts)
+
+Both games ask "Name ..." prompts and score your answer against what other players said: Same Brain rewards popular answers, Oddball rare ones.
+
+- **Prompts** are in `src/crowd/prompts.js`: each has an id, the prompt, an estimated top 10 and a long list of accepted answers, with spellings and plurals mapped to one answer (`ok: t rex=trex=tyrannosaurus`). Matching ignores case, spaces, punctuation and little words, accepts plurals and forgives a one-letter typo when only one answer is that close. `npm run check:crowd` checks the bank. After editing it, run `npm run build:crowd-sql` and `supabase db push` so the database accepts the same answers.
+- **Daily:** each day takes 22 prompts from a seeded shuffle of the bank (Same Brain 10, Oddball 7, Split Mind 5), so a prompt comes back about once a week and the three never share one on the same day. Practice uses other prompts and sends nothing.
+- **Only list answers exist:** anything else gets NOT ON THE LIST and is never scored, stored or shown, so free text never needs moderating. The database refuses answers that aren't on the prompt's list too.
+- **What's stored:** one row per answer: day, prompt, kind (`common` for Same Brain, `rare` for Oddball / Split Mind's rare answer), answer and an anonymous browser id. Each browser can add one answer per prompt per day, at most 60 an hour, and only for recent days. Nobody can read single rows: the site only gets totals from `crowd_counts()`. After 7 days the browser id is cleared.
+- **Scoring:** Same Brain's board starts from the estimate and blends in real answers once a prompt has 25 (real counts never count for more than 90%). Oddball uses real counts, with the estimate counted as 40 make-believe early players. Your own answer is left out of the counts you're scored against.
+- **Offline:** Same Brain scores from the estimate. Oddball says SCORES WILL UPDATE LATER; the answers wait in this browser and are sent and scored on the next visit.
+- **Sharing** copies a plain-text pixel chart (█ and ·), with no emoji.
+- **Loading:** the prompt bank (about 35 KB gzipped) loads after the game page is on screen, and the Supabase client only when a round ends.
+
 ## Notes
 
-- **Saved data** (hi-scores, favorites, mute, daily Fiver / Grouped / Wordtrail progress and streaks) lives in `localStorage` under keys starting with `em.million.`. If storage is blocked, everything still works for the current visit.
+- **Saved data** (hi-scores, favorites, mute, daily Fiver / Grouped / Wordtrail progress and streaks, today's Same Brain / Oddball answers and any waiting to be sent) lives in `localStorage` under keys starting with `em.million.`. If storage is blocked, everything still works for the current visit.
 - **Reduced motion:** all CSS animations and transitions are turned off when the system asks for reduced motion.
 - **Fiver words** are in `games/fiver/words.js`: 858 hand-picked answers (in a fixed shuffled order, so the daily word is the same for everyone) and about 13k accepted guesses built from a public-domain dictionary.
 - **Chess:** chess.js (BSD-2-Clause) handles the rules. The computer player is our own engine (`games/chess/engine.js`, alpha-beta search with its own fast move generator, verified with perft) and runs in a Web Worker so the page never freezes.

@@ -4,6 +4,7 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 
 ## Ground rules
 - Never use the names Wordle, Connections, Strands, Spangram, Asteroids, Pong, Tetris or "tetromino", or any NYT or Atari branding. All art is original, drawn in code.
+- Same Brain and Oddball never reference Krillion, Noillirk, Crowdict, Family Feud or krill (names, art or themes); `npm run check:crowd` scans the prompt bank for them.
 - Play-test before committing: `npm run dev`, then `npm run playtest -- http://localhost:<port>/` (zero console errors). After a deploy, `npm run livetest` checks the live site.
 - Keep Lighthouse at 100 and keep reduced-motion behavior.
 - After finishing any feature, update this file if anything here changed.
@@ -14,6 +15,8 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 - **Keys:** the site, `.env`, the GitHub repo variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`) and the keep-awake workflow use **only the publishable key** (`sb_publishable_…`). The room clean-up is a pg_cron job inside the database and needs no key.
 - **Legacy `anon` and `service_role` keys are turned OFF** (since 2026-12-15). Don't turn them back on, and don't write code that expects a JWT-style key (`eyJ…`).
 - The secret key (`server`, rolled 2026-12-15) is never used by the site. Never put it in the site, `.env`, the repo, logs or chat, and never print key listings: when the Management API is needed, print only key ids, names and types.
+- **Word-game answer counts** (Same Brain, Oddball): tables `crowd_prompts` (every accepted answer) and `crowd_answers` (one row per answer). Browsers add answers only through `crowd_submit()`, which skips repeats quietly, and read only totals through `crowd_counts()`; nobody can read single rows. Rules: answers must be on the prompt's list, one per prompt per day per browser, recent days only, 60 an hour. The hourly clean-up clears browser ids after 7 days and deletes test-prompt answers after a day.
+- **After editing `src/crowd/prompts.js`:** `npm run check:crowd`, then `npm run build:crowd-sql` and `supabase db push --remote=gzdbwtskncjaqkivkild --yes` (works without the database password), or the database will refuse the new answers.
 - Anonymous sign-ins are limited to 30 an hour per network. The tests reuse saved sign-ins in `node_modules/.cache`; a run of HTTP 429s means the limit was hit.
 
 ## Decisions and history
@@ -25,6 +28,7 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 
 ### How games work
 - **Daily puzzles** are the same for everyone that day, with a practice mode alongside.
+- **Daily word games** (Same Brain, Oddball; Split Mind is a Same Brain daily mode): 22 prompts a day from a seeded shuffle of the bank, split 10 / 7 / 5 so they never share a prompt. Only answers on a prompt's accepted list are scored, stored or shown; everything else is "NOT ON THE LIST", so there's no free text to moderate. Same Brain works offline from the estimates; Oddball holds scores ("SCORES WILL UPDATE LATER") and sends the waiting answers on the next visit. Shares are emoji-free block charts.
 - **Cards** got its own category tab (2026-12-14). Shared card code lives in `src/cards/`, so FreeCell or Spider only need a rules file and a layout.
 
 ### Online play
@@ -49,6 +53,8 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
   - Supabase set up with the official CLI binary; Homebrew needed newer Command Line Tools.
   - Online play shipped.
   - The secret key was rolled, and the legacy keys were turned off (rules in the Supabase section above).
+- **2026-12-15:** Wave 4: Same Brain (with the Split Mind daily) and Oddball, 161 original prompts, anonymous answer counts in Supabase.
+  - Game pages now wait for the pixel font and two frames before fetching game code. That keeps the title's paint ahead of the download and lifted every game page, including Fiver, to Lighthouse 100.
 
 ### Future ideas (not started)
 - FreeCell and Spider, reusing `src/cards/`
@@ -61,4 +67,3 @@ A retro arcade portal of small browser games (Vite, plain JS). The name is alway
 - Simon
 - A typing test
 - Daily puzzle stats, which is next on the backlog
-- Two games based on "Krillion" (planned 2026-12-15): one close to it, one its inverse. Both get original names and looks; details still to come from the user.
