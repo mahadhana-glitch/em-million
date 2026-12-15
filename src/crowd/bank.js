@@ -110,5 +110,4 @@ export function match(prompt, typed) {
   return hits.size === 1 ? [...hits][0] : null;
 }
 
-/** "ice cream" -> "Ice Cream" (for boards and results). */
-export const display = (answer) => answer.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+export { display } from './text.js';

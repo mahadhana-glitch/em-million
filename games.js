@@ -15,6 +15,8 @@
 //   scorePad     zero-pad numbers to this many digits         (default 0)
 //   variants     optional list of [key, label] pairs when a game keeps a
 //                separate best per mode (e.g. difficulty)
+//   online       true if the game has link-only 2-player rooms (Supabase)
+//   crowd        true if the game sends anonymous answer counts (Supabase)
 
 export const categories = ['Arcade', 'Puzzle', 'Word', 'Board', 'Cards', 'Casual'];
 
@@ -194,6 +196,28 @@ export const games = [
     color: '#ff7a59',
     highScore: false,
     scoreLabel: 'RECORD',
+  },
+  {
+    id: 'same-brain',
+    crowd: true,
+    title: 'Same Brain',
+    category: 'Word',
+    description: 'Name what most people would say. Ten daily prompts, a game-show board of the top answers, and the Split Mind twist.',
+    color: '#ffe08a',
+    highScore: true,
+    scoreLabel: 'SCORE',
+    variants: [['daily', 'DAILY'], ['split', 'SPLIT'], ['practice', 'PRACT']],
+  },
+  {
+    id: 'oddball',
+    crowd: true,
+    title: 'Oddball',
+    category: 'Word',
+    description: 'Name what nobody else would. Seven daily prompts; the rarer your answer, the higher it climbs the radar.',
+    color: '#7dff6b',
+    highScore: true,
+    scoreLabel: 'SCORE',
+    variants: [['daily', 'DAILY'], ['practice', 'PRACT']],
   },
   {
     id: 'sudoku',

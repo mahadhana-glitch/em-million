@@ -36,13 +36,18 @@ const listWords = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', 
 export function siteText() {
   const titles = games.map((g) => g.title);
   const online = games.filter((g) => g.online);
+  const crowd = games.filter((g) => g.crowd);
   return {
     description: `A pocket arcade of ${games.length} little browser games: ${listWords(titles)}. Free, no sign-up, works on phones.`,
     // A game opts in to online play with `online: true` in games.js; the
     // privacy note changes to match as soon as one does.
-    privacy: online.length
-      ? 'no accounts &middot; scores stay in this browser &middot; online rooms share only your moves and optional initials, and are deleted after a day'
-      : 'no accounts &middot; scores live only in this browser',
+    // `crowd: true` games add anonymous answer counts.
+    privacy: [
+      'no accounts',
+      online.length || crowd.length ? 'scores stay in this browser' : 'scores live only in this browser',
+      online.length && 'online rooms share only your moves and optional initials, and are deleted after a day',
+      crowd.length && `${listWords(crowd.map((g) => g.title))} count answers anonymously and show only totals`,
+    ].filter(Boolean).join(' &middot; '),
     noscript: `<div class="noscript">
       <p>em.million. needs JavaScript to run its games. Turn it on to play these ${games.length} games:</p>
       ${categories.map((c) => {
