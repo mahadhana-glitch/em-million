@@ -191,4 +191,16 @@ export const games = [
     highScore: false,
     scoreLabel: 'RECORD',
   },
+  {
+    id: 'sudoku',
+    title: 'Sudoku',
+    category: 'Puzzle',
+    description: 'A daily Easy, Medium and Hard grid, the same for everyone, plus endless practice.',
+    color: '#4fffd2',
+    highScore: true,
+    scoreLabel: 'TIME',
+    scoreOrder: 'asc',
+    scoreFormat: 'time',
+    variants: [['easy', 'EASY'], ['medium', 'MED'], ['hard', 'HARD']],
+  },
 ];

@@ -11,7 +11,9 @@
     "playtest": "node tests/playtest.mjs",
     "check:grouped": "node scripts/check-grouped.mjs",
     "build:wordtrail": "node scripts/build-wordtrail.mjs",
-    "check:wordtrail": "node scripts/check-wordtrail.mjs"
+    "check:wordtrail": "node scripts/check-wordtrail.mjs",
+    "build:sudoku": "node scripts/build-sudoku.mjs",
+    "check:sudoku": "node scripts/check-sudoku.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0"

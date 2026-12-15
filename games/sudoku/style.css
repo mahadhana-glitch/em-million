@@ -1,0 +1,46 @@
+.su-grid {
+  width: min(100%, 460px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  background: #0b0816;
+  outline: 4px solid color-mix(in srgb, var(--c) 60%, #000);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.su-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+.su-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  border-right: 1px solid #2a2550;
+  border-bottom: 1px solid #2a2550;
+  cursor: pointer;
+  color: var(--c);
+  font-family: var(--font-pixel);
+  font-size: clamp(13px, 4.4vw, 22px);
+}
+.su-cell.bl { border-left: 3px solid color-mix(in srgb, var(--c) 55%, #000); }
+.su-cell.bt { border-top: 3px solid color-mix(in srgb, var(--c) 55%, #000); }
+.su-cell.given { color: #ece8ff; }
+.su-cell.peer { background: #141030; }
+.su-cell.same { background: color-mix(in srgb, var(--c) 18%, #0b0816); }
+.su-cell.cur { background: color-mix(in srgb, var(--c) 32%, #0b0816); box-shadow: inset 0 0 0 2px var(--c); }
+.su-cell.wrong, .su-cell.clash:not(.given) { color: #ff4f6d; background: #3a0f1e; }
+.su-notes { position: absolute; inset: 2px; display: grid; grid-template-columns: repeat(3, 1fr); }
+.su-notes i { display: grid; place-items: center; font-style: normal; font-family: var(--font-body); font-size: clamp(11px, 2.6vw, 15px); line-height: 1; color: var(--muted); }
+.su-pad { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; width: min(100%, 460px); }
+.su-num { position: relative; margin: 0; min-height: 48px; padding: 0; font-size: 15px; }
+.su-num.used { opacity: 0.35; }
+.su-left { position: absolute; right: 3px; bottom: 2px; font-family: var(--font-body); font-size: 14px; color: var(--muted); }
+.su-tools .px-btn { min-width: 0; }
+.su-tick { color: #3dff8b; }
+@media (max-width: 420px) {
+  .su-pad { gap: 4px; }
+  .su-num { min-height: 44px; font-size: 13px; }
+}
+@media (max-width: 480px) {
+  .su-tools .px-btn { font-size: 8px; padding: 8px 7px; margin: 2px; }
+}
