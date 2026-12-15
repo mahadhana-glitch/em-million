@@ -54,11 +54,11 @@ export function hasPending(game, day) {
 }
 
 async function insert(n, rows) {
-  const { error } = await timeout(n.db().from('crowd_answers').insert(rows), 9000);
+  // crowd_submit skips answers this browser already sent, so a repeat isn't an error
+  const { error } = await timeout(n.db().rpc('crowd_submit', { p_rows: rows }), 9000);
   if (!error) return 'ok';
-  if (error.code === '23505') return 'dup'; // already sent from this browser: fine
-  if (error.code === '23503' || error.code === '23514' || error.code === '42501') return 'refused';
-  throw new Error(error.message || 'insert failed');
+  if (error.code === '23503' || error.code === '23514' || error.code === '42501') return 'refused'; // not on the list: drop it
+  throw new Error(error.message || 'send failed');
 }
 
 /**
@@ -76,14 +76,19 @@ export async function flush(today) {
     if (!n.configured()) return 'offline';
     await timeout(n.me(), 12000);
     const left = [];
-    for (const set of list) {
+    const clean = (rows) => rows.map(({ day, prompt, kind, answer }) => ({ day, prompt, kind, answer }));
+    // up to 30 answers a request; if a batch is refused, try its sets one by one
+    for (let i = 0; i < list.length; ) {
+      const batch = [];
+      let rows = 0;
+      while (i < list.length && rows + list[i].rows.length <= 30) { rows += list[i].rows.length; batch.push(list[i++]); }
+      if (!batch.length) batch.push(list[i++]);
       try {
-        let r = await insert(n, set.rows.map(({ day, prompt, kind, answer }) => ({ day, prompt, kind, answer })));
-        if (r === 'dup' && set.rows.length > 1) {
-          for (const row of set.rows) r = await insert(n, [{ day: row.day, prompt: row.prompt, kind: row.kind, answer: row.answer }]);
+        if ((await insert(n, clean(batch.flatMap((b) => b.rows)))) === 'refused' && batch.length > 1) {
+          for (const set of batch) await insert(n, clean(set.rows));
         }
       } catch {
-        left.push(set);
+        left.push(...batch);
       }
     }
     save(KEY, left);

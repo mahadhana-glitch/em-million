@@ -156,6 +156,12 @@ check('leaving closes the room (the hourly cleanup then deletes it)', gone.data?
     `${before.by['test-01:alpha'] || 0} -> ${after.by['test-01:alpha'] || 0}`);
   const again = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'test-01', kind: 'common', answer: 'bravo' }]);
   check('only one answer set per prompt per day', again.error?.code === '23505', again.error?.message || 'accepted twice!');
+  const quiet = await D.sb.rpc('crowd_submit', { p_rows: [{ day: today, prompt: 'test-01', kind: 'common', answer: 'bravo' }] });
+  check('the site\'s send skips a repeat quietly (0 stored, no error)', !quiet.error && quiet.data === 0, quiet.error?.message || String(quiet.data));
+  const anonSend = await anon.rpc('crowd_submit', { p_rows: [{ day: today, prompt: 'test-04', kind: 'common', answer: 'alpha' }] });
+  check('signed-out visitors cannot use the send function', !!anonSend.error, anonSend.error?.message || 'sent!');
+  const sendOff = await D.sb.rpc('crowd_submit', { p_rows: [{ day: today, prompt: 'test-04', kind: 'common', answer: 'free text' }] });
+  check('the send function refuses answers not on the list', sendOff.error?.code === '23503', sendOff.error?.message || 'sent!');
   const other = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'test-01', kind: 'rare', answer: 'zulu' }]);
   check('…but the rare answer of Split Mind is its own set', !other.error, other.error?.message || '');
   const free = await D.sb.from('crowd_answers').insert([{ day: today, prompt: 'test-02', kind: 'common', answer: 'hello world' }]);
