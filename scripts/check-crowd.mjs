@@ -1,20 +1,32 @@
-// Checks the Same Brain / Oddball prompt bank (src/crowd/prompts.js).
+// Checks the Same Brain / Oddball prompt bank (src/crowd/prompts.js and
+// src/crowd/more/) and the daily schedule (src/crowd/rotation.js).
 //
 //   npm run check:crowd
 //
-// Fails if: fewer than 150 prompts; a prompt id or text repeats; a prompt
-// isn't one clear "Name ..." question; a top-10 isn't exactly 10 distinct
-// answers from that prompt's accepted list; an accepted list is short; two
-// answers share a spelling, or a plural/singular form could mean two answers
-// (ambiguous); two prompts share 6+ of their top 10 (the same question twice);
-// or a banned name appears. Also checks the daily schedule never repeats a
-// prompt within a day and that every listed spelling matches its own answer.
+// Bank: fails if there are fewer than 800 prompts; a prompt id or text
+// repeats; a prompt isn't one clear "Name ..." question; a top 10 isn't
+// exactly 10 distinct answers from that prompt's accepted list; an accepted
+// list is short; two answers share a spelling, or a plural/singular form could
+// mean two answers; two prompts share 6+ of their top 10 (the same question
+// twice); or a banned name, alcohol word or brand appears.
+// Schedule: fails if the rotation doesn't list every prompt exactly once; a
+// prompt already played leaves the bank; a day doesn't get its full set of
+// different prompts; a prompt comes back as a daily within 60 days; practice
+// could deal a prompt that is due as a daily in the next 60 days; or the
+// practice pool gets too small.
 import { parseBank, keyOf, formsOf, match } from '../src/crowd/bank.js';
-import { dailyIds, DAYS_PER_CYCLE } from '../src/crowd/schedule.js';
+import { dailyIds, practicePool, START, NO_REPEAT_DAYS, SLICE } from '../src/crowd/schedule.js';
+import { ROTATION, LEGACY, PLAYED } from '../src/crowd/rotation.js';
 
-const MIN_PROMPTS = 150;
+const MIN_PROMPTS = 800;
+const FIRST_LIVE_DAY = 347; // the word games went live on day 347 (2026-12-14 in the Americas)
+const MIN_PRACTICE = 60; // practice-only prompts available on any rotation day
+const MIN_PRACTICE_SWITCH = 30; // the last old-schedule days also hold back their 22-a-day prompts
 const MIN_ANSWERS = 25;
 const BANNED = /noillirk|krillion|crowdict|family feud|krill|survey says|tetris|wordle|asteroid/i;
+// Family-friendly: no alcohol, and no brand names (common generic words like
+// frisbee or popsicle are fine).
+const UNSUITABLE = /\b((?<!root )beer|wine|champagne|cocktail|vodka|whiskey|rum|liquor|alcohol|bartender|tobacco|cigar|cigarette|nutella|legos?|q tips?|velcro|cheerios|rubiks|squishmallow|tabasco|warheads|sour patch|spam|cheerios|m and ms|oreos?|skittles|doritos|cool ranch|pop tart|magic eight ball|polaroid|barbie|monopoly|scrabble|nintendo|playstation|xbox|iphone|ipad|google|youtube|netflix|disney)\b/i;
 
 const bank = parseBank();
 const problems = [];
@@ -82,6 +94,7 @@ for (const p of bank) {
 
   // banned names / themes
   if (BANNED.test(`${p.text} ${p.answers.join(' ')} ${Object.values(p.variants).flat().join(' ')}`)) bad(p, 'contains a banned name or theme');
+  if (UNSUITABLE.test(`${p.text} ${p.answers.join(' ')} ${Object.values(p.variants).flat().join(' ')}`)) bad(p, `contains an unsuitable word: ${`${p.text} ${p.answers.join(' ')} ${Object.values(p.variants).flat().join(' ')}`.match(UNSUITABLE)[0]}`);
 }
 
 // the same question twice
@@ -92,23 +105,47 @@ for (let i = 0; i < bank.length; i++) {
   }
 }
 
-// schedule: 22 different prompts a day, every prompt used once per cycle
-for (let day = 0; day < 800; day++) {
-  const d = dailyIds(day);
-  const all = [...d.same, ...d.odd, ...d.split];
-  if (all.length !== 22 || new Set(all).size !== 22) bad(null, `day ${day}: prompts repeat within the day`);
-  for (const id of all) if (!ids.has(id)) bad(null, `day ${day}: unknown prompt ${id}`);
-}
-for (let c = 0; c < 3; c++) {
-  const used = new Set();
-  for (let s = 0; s < DAYS_PER_CYCLE; s++) {
-    const d = dailyIds(c * DAYS_PER_CYCLE + s);
-    for (const id of [...d.same, ...d.odd, ...d.split]) {
-      if (used.has(id)) bad(null, `cycle ${c}: ${id} used twice`);
-      used.add(id);
+// ---------- the daily schedule ----------
+// The rotation lists every prompt exactly once, and keeps the original ones.
+const rot = new Set(ROTATION);
+if (rot.size !== ROTATION.length) bad(null, 'the rotation lists a prompt twice');
+for (const id of ids) if (!rot.has(id)) bad(null, `#${id} is not in the rotation (run npm run build:crowd-rotation)`);
+for (const id of ROTATION) if (!ids.has(id)) bad(null, `rotation has ${id}, which isn't in the bank`);
+for (const id of LEGACY) if (!ids.has(id)) bad(null, `#${id} was played and must stay in the bank (its answer counts are keyed by id)`);
+// Every day from launch to three full rotations ahead: distinct prompts each
+// day, no prompt back within 60 days, practice never touching the next 60 days.
+const cycleDays = Math.ceil(ROTATION.length / SLICE);
+const LAST = START + 3 * cycleDays + NO_REPEAT_DAYS;
+const lastSeen = new Map();
+let shortest = Infinity;
+let minPool = Infinity;
+let minSwitchPool = Infinity;
+const daily = new Map();
+for (let day = FIRST_LIVE_DAY; day <= LAST + NO_REPEAT_DAYS; day++) daily.set(day, Object.values(dailyIds(day)).flat());
+for (let day = FIRST_LIVE_DAY; day <= LAST; day++) {
+  const all = daily.get(day);
+  const want = day < START ? 22 : SLICE;
+  if (all.length !== want || new Set(all).size !== want) bad(null, `day ${day}: ${all.length} prompts, ${new Set(all).size} different (want ${want})`);
+  for (const id of all) {
+    if (!ids.has(id)) bad(null, `day ${day}: unknown prompt ${id}`);
+    if (lastSeen.has(id)) {
+      const gap = day - lastSeen.get(id);
+      shortest = Math.min(shortest, gap);
+      if (gap <= NO_REPEAT_DAYS) bad(null, `#${id} is a daily on day ${lastSeen.get(id)} and again on day ${day} (${gap} days apart)`);
     }
+    lastSeen.set(id, day);
   }
+  const pool = practicePool(day);
+  if (day < START) minSwitchPool = Math.min(minSwitchPool, pool.length);
+  else minPool = Math.min(minPool, pool.length);
+  const soon = new Set();
+  for (let d = day; d < day + NO_REPEAT_DAYS; d++) for (const id of daily.get(d)) soon.add(id);
+  const spoil = pool.filter((id) => soon.has(id));
+  if (spoil.length) bad(null, `day ${day}: practice could use ${spoil.length} prompt(s) due as a daily within 60 days (${spoil.slice(0, 3).join(', ')})`);
+  const floor = day < START ? MIN_PRACTICE_SWITCH : MIN_PRACTICE;
+  if (pool.length < floor) bad(null, `day ${day}: only ${pool.length} practice prompts (want ${floor})`);
 }
+if (PLAYED.some((id) => !LEGACY.includes(id))) bad(null, 'PLAYED lists a prompt that was never in the original schedule');
 
 const total = bank.reduce((n, p) => n + p.answers.length, 0);
 const spellings = bank.reduce((n, p) => n + p.keys.size, 0);
@@ -118,4 +155,4 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`OK: ${bank.length} prompts, ${total} accepted answers (${spellings} spellings), every top 10 on its list, no ambiguous answers or prompts.`);
-console.log(`Daily schedule: 22 different prompts a day; a prompt comes back every ${DAYS_PER_CYCLE} days.`);
+console.log(`Daily schedule (days ${FIRST_LIVE_DAY}-${LAST}): ${SLICE} different prompts a day from day ${START}; a prompt comes back after ${shortest} days at the soonest (rule: more than ${NO_REPEAT_DAYS}); practice has at least ${minPool} prompts that aren't due within ${NO_REPEAT_DAYS} days (${minSwitchPool} on the last old-schedule days).`);

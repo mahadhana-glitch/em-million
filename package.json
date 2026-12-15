@@ -18,7 +18,8 @@
     "livetest": "node tests/livetest.mjs",
     "check:crowd": "node scripts/check-crowd.mjs",
     "build:crowd-sql": "node scripts/build-crowd-sql.mjs",
-    "check:drift": "node scripts/check-drift.mjs"
+    "check:drift": "node scripts/check-drift.mjs",
+    "build:crowd-rotation": "node scripts/build-crowd-rotation.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
