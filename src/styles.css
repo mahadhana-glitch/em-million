@@ -137,7 +137,9 @@ img, svg { display: block; }
 .logo-dot.d2 { color: var(--cyan); animation: coin-blink 1.4s steps(1) 0.7s infinite; }
 .sound-toggle { --c: var(--cyan); font-size: 9px; min-height: 34px; padding: 8px 10px; }
 
-main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 12px 20px 40px; outline: none; }
+/* min-height keeps the footer below the fold from the first paint, so it never
+   jumps when a page renders (short game pages included) */
+main { flex: 1; width: 100%; max-width: 1180px; min-height: 100vh; margin: 0 auto; padding: 12px 20px 40px; outline: none; }
 
 .site-footer { text-align: center; color: var(--muted); font-size: 20px; padding: 20px; }
 .site-footer p { margin: 0; }
@@ -451,3 +453,8 @@ body.is-portal main { padding-top: 0; }
 .nf-title { margin: 34px 0 16px; font-family: var(--font-pixel); font-size: clamp(18px, 4vw, 28px); color: var(--pink); text-shadow: 0 0 10px var(--pink); }
 .nf-text { margin: 0 auto 30px; max-width: 32ch; font-size: 26px; color: var(--text); }
 .not-found .insert-coin { margin-top: 28px; }
+
+/* ---------- no-JavaScript fallback (generated from games.js) ---------- */
+.noscript { max-width: 760px; margin: 40px auto; }
+.noscript h2 { font-family: var(--font-pixel); font-size: 13px; color: var(--pink); margin: 26px 0 8px; }
+.noscript ul { margin: 0; padding-left: 22px; }

@@ -12,12 +12,17 @@ A retro arcade game portal that runs in the browser. It's plain HTML, CSS and Ja
 | Chess | Board | Play the computer (our own engine) |
 | Connect Four | Board | Drop discs, four in a row |
 | Tic-Tac-Toe | Board | Easy, Hard (never loses) or 2 players on one device |
+| Checkers | Board | English draughts: forced captures, multi-jumps, kings; Easy, Hard or 2 players |
 | Snake | Arcade | Eat, grow, don't bite yourself |
 | Breakout | Arcade | Paddle, ball, bricks |
 | Rockblast | Arcade | Turn, thrust and shoot drifting space rocks; saucer, waves, extra ships |
+| Stackfall | Arcade | Falling-block stacker: wall kicks, hold, next preview, levels, touch controls |
+| Volley | Arcade | Two-paddle ball duel vs. the computer (Easy / Medium / Hard), first to 7 |
 | 2048 | Puzzle | Slide and merge to 2048 |
 | Minesweeper | Puzzle | Three difficulties, best time each |
 | Sliding Tiles | Puzzle | 3×3, 4×4 and 5×5 number puzzles, best moves and time per size |
+| Sudoku | Puzzle | Daily Easy / Medium / Hard (same for everyone) plus practice; pencil marks, undo, mistake highlighting |
+| Solitaire | Cards | Klondike, draw 1 or 3, drag or tap, auto-move home, undo; best time and fewest moves |
 | Memory Match | Casual | Flip and match pairs |
 | Mole Bonk | Casual | 30 seconds of bonking moles (not bombs), with combos |
 | Reaction Test | Casual | Wait for green; best average of five tries in ms |
@@ -44,7 +49,11 @@ Puzzle content has its own checks:
 npm run check:grouped      # Grouped: shape, spelling, giveaway labels, ambiguous compound / hidden-word groups
 npm run build:wordtrail    # Wordtrail: regenerate boards (+ bonus dictionary) from scripts/wordtrail-themes.mjs
 npm run check:wordtrail    # Wordtrail: verify every shipped board (--show N prints one)
+npm run build:sudoku       # Sudoku: regenerate the 3 x 365 puzzle bank (seeded)
+npm run check:sudoku       # Sudoku: every puzzle has exactly one solution and the right difficulty
 ```
+
+Card games share `src/cards/` (deck and seeded shuffle, card faces, drag-or-tap controller), so FreeCell or Spider only need their own rules file. The homepage's meta description, the no-JavaScript game list and the footer privacy note are generated from `games.js` at build time (see `siteText()` in `vite.config.js`).
 
 The Wordtrail builder is seeded, so rebuilding gives the same boards. To add a theme, add `[clue, TRAIL WORD, 'POOL OF WORDS']` to `scripts/wordtrail-themes.mjs`, then build and check. Grouped puzzles live in `games/grouped/puzzles.js` (easiest group first); run the checker after editing.
 
