@@ -16,8 +16,8 @@ export function radarHTML(index, { small = false } = {}) {
     .map(({ l, i }) => `<li class="${i <= index ? 'lit' : ''}${i === index ? ' at' : ''}" style="--n:${i}">${escapeHTML(l.label)}</li>`).join('');
   return `<div class="ob-wrap">
     <svg class="ob-radar${small ? ' small' : ''}" viewBox="0 0 ${S} ${S}" role="img" aria-label="Rarity: ${index >= 0 ? escapeHTML(LEVELS[index].label) : 'no answer'}">
-      <line x1="${S / 2}" y1="0" x2="${S / 2}" y2="${S}" stroke="#1b1638" stroke-width="2"/>
-      <line x1="0" y1="${S / 2}" x2="${S}" y2="${S / 2}" stroke="#1b1638" stroke-width="2"/>
+      <line x1="${S / 2}" y1="0" x2="${S / 2}" y2="${S}" style="stroke:var(--tile)" stroke-width="2"/>
+      <line x1="0" y1="${S / 2}" x2="${S}" y2="${S / 2}" style="stroke:var(--tile)" stroke-width="2"/>
       ${rings}${blip}
     </svg>
     <ol class="ob-ladder" aria-hidden="true">${ladder}</ol>

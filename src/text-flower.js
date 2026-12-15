@@ -33,6 +33,8 @@ export const SETTINGS = {
   mobileCenterX: 0.5,       // ... on phones
   mobileCenterY: 0.64,
   glow: 1,                  // 0 = no glow, 1 = default CRT glow, 1.5 = extra
+  paper: '',                // light backgrounds: set to the page color, and shades
+                            // run from faint (paper) to full ink instead of dark → bright
   backgroundText: 'rgba(255, 255, 255, 0.07)', // the dark, unlit letters ('' to hide)
   background: '#000',      // 'transparent' lets the page background show through
   mouseRepel: true,         // loose petals drift away from the cursor
@@ -87,9 +89,19 @@ function parseColor(hex) {
 }
 const mixRGB = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
-/** Dark → base → light ramp built from one color. */
-function ramp(hex, steps, darkest, lightest) {
+/** Dark → base → light ramp built from one color. With `paper`, the light-mode
+ *  mirror: faint (mostly paper) → base → near-black ink, so "brighter" reads darker. */
+function ramp(hex, steps, darkest, lightest, paper = '') {
   const base = parseColor(hex);
+  if (paper) {
+    const bg = parseColor(paper);
+    const deep = base.map((v) => v * 0.25); // the "highlight" end: nearly black ink
+    return Array.from({ length: steps }, (_, i) => {
+      const t = i / (steps - 1);
+      const rgb = t < 0.62 ? mixRGB(bg, base, 0.04 + 0.96 * (t / 0.62)) : mixRGB(base, deep, ((t - 0.62) / 0.38) * lightest);
+      return `rgb(${rgb.join(',')})`;
+    });
+  }
   const out = [];
   for (let i = 0; i < steps; i++) {
     const t = i / (steps - 1);
@@ -120,7 +132,7 @@ export function mountTextFlower(host, options = {}) {
   const bgCanvas = mk();
   const mainCanvas = mk();
   // Glow: a low-res copy of the lit text, blurred by CSS and added on top.
-  const glowCanvas = mk(`filter:blur(${Math.round(5 * S.glow)}px);mix-blend-mode:screen;opacity:${S.glow ? 0.85 : 0};`);
+  const glowCanvas = mk(S.glow ? `filter:blur(${Math.round(5 * S.glow)}px);mix-blend-mode:screen;opacity:0.85;` : 'display:none;');
   host.prepend(layer);
 
   const bgCtx = bgCanvas.getContext('2d');
@@ -129,8 +141,8 @@ export function mountTextFlower(host, options = {}) {
 
   const letters = [...new Set([...(S.word || '*')])];
   const wordIdx = [...(S.word || '*')].map((ch) => letters.indexOf(ch));
-  const petalRamp = ramp(S.petalColor, PETAL_SHADES, 0.18, 0.62);
-  const leafRamp = ramp(S.leafColor, LEAF_SHADES, 0.16, 0.45);
+  const petalRamp = ramp(S.petalColor, PETAL_SHADES, 0.18, 0.62, S.paper);
+  const leafRamp = ramp(S.leafColor, LEAF_SHADES, 0.16, 0.45, S.paper);
   const colors = [...petalRamp, ...leafRamp];
 
   // state that depends on size

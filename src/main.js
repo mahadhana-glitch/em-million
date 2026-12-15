@@ -4,6 +4,7 @@ import { renderGamePage } from './gamepage.js';
 import { getGame } from './registry.js';
 import { renderNotFound } from './notfound.js';
 import { isMuted, setMuted, onMuteChange, play } from './sound.js';
+import { THEMES, CRTS, themeSetting, setThemeSetting, currentCrt, setCrtSetting, onThemeChange } from './theme.js';
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -49,7 +50,7 @@ function route() {
 // Sound toggle (remembered in storage)
 const soundBtn = document.getElementById('sound-toggle');
 function syncSound(m) {
-  soundBtn.textContent = m ? 'SOUND: OFF' : 'SOUND: ON';
+  soundBtn.querySelector('.sound-state').textContent = m ? 'OFF' : 'ON'; // reads "SOUND: ON" / "SOUND: OFF"
   soundBtn.setAttribute('aria-pressed', String(!m));
 }
 soundBtn.addEventListener('click', () => {
@@ -58,6 +59,29 @@ soundBtn.addEventListener('click', () => {
 });
 onMuteChange(syncSound);
 syncSound(isMuted());
+
+// Theme (Auto → Light → Dark) and CRT effects (On → Soft → Off). The <head>
+// script already showed the saved choice; these only change it.
+const themeBtn = document.getElementById('theme-toggle');
+const crtBtn = document.getElementById('crt-toggle');
+const THEME_TIP = { auto: 'Theme: Auto follows your device', light: 'Theme: Light', dark: 'Theme: Dark' };
+const CRT_TIP = { on: 'CRT effects on: scanlines, glow and blinking', soft: 'CRT effects soft: faint scanlines and glow', off: 'CRT effects off' };
+function syncTools() {
+  themeBtn.title = THEME_TIP[themeSetting()];
+  crtBtn.title = CRT_TIP[currentCrt()];
+}
+themeBtn.addEventListener('click', () => {
+  setThemeSetting(THEMES[(THEMES.indexOf(themeSetting()) + 1) % THEMES.length]);
+  syncTools();
+  play('click');
+});
+crtBtn.addEventListener('click', () => {
+  setCrtSetting(CRTS[(CRTS.indexOf(currentCrt()) + 1) % CRTS.length]);
+  syncTools();
+  play('click');
+});
+onThemeChange(syncTools);
+syncTools();
 
 window.addEventListener('hashchange', () => { if (isRoute(location.hash)) route(); });
 route();

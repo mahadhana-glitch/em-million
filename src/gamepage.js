@@ -5,6 +5,7 @@ import { loadGame } from './registry.js';
 import { getBest, submitScore, formatScore, load, save, isFavorite, toggleFavorite } from './storage.js';
 import { play } from './sound.js';
 import { escapeHTML, dots } from './pixel.js';
+import { colorAttrs, gameColor } from './theme.js';
 
 export function renderGamePage(app, game, room = null) {
   let cancelled = false;
@@ -13,7 +14,7 @@ export function renderGamePage(app, game, room = null) {
   const extraCleanups = [];
 
   app.innerHTML = `
-  <div class="game-page is-loading" style="--c:${game.color}">
+  <div class="game-page is-loading" ${colorAttrs(game)}>
     <div class="game-top">
       <a class="px-btn back-btn" href="#/">&#9664; PORTAL</a>
       <button type="button" class="px-btn fav-toggle" aria-pressed="${isFavorite(game.id)}">${isFavorite(game.id) ? '&#9733; PINNED' : '&#9734; PIN'}</button>
@@ -64,8 +65,11 @@ export function renderGamePage(app, game, room = null) {
     overlay.innerHTML = '';
   }
 
+  // game.color is read live, so a game always gets the color for the current theme.
+  const themedGame = Object.create(game, { color: { get: () => gameColor(game), enumerable: true } });
+
   const api = {
-    game,
+    game: themedGame,
     stage,
     /** room code when opened from an online room link, else null */
     room,

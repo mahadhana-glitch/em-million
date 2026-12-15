@@ -17,12 +17,12 @@ export function loadGame(id) {
 }
 
 /** Card art: /games/<id>/preview.js exports { pixels: [...rows], palette: {...} }.
- *  The palette key 'c' defaults to the game's color. */
+ *  The palette key 'c' defaults to the game's color (var(--c), so it follows the theme). */
 export function previewSVG(game) {
   const p = previews[`../games/${game.id}/preview.js`];
   if (!p) {
     const rows = ['................', '................', '.....cc....cc...', '.....cc....cc...', '................'];
-    return pixelSVG(rows, { c: game.color }, { className: 'preview-art' });
+    return pixelSVG(rows, { c: 'var(--c)' }, { className: 'preview-art' });
   }
-  return pixelSVG(p.pixels, { c: game.color, ...p.palette }, { className: 'preview-art' });
+  return pixelSVG(p.pixels, { c: 'var(--c)', ...p.palette }, { className: 'preview-art' });
 }

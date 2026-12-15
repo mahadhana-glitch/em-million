@@ -1,6 +1,8 @@
 // Pixel-art helpers: turn arrays of strings into crisp SVG.
 //   pixelSVG(rows, palette)  — each character maps to a color in `palette`;
-//                              '.' and ' ' are transparent.
+//                              '.' and ' ' are transparent. A color can be
+//                              a CSS variable ('var(--pink)'), so the art
+//                              follows the theme with no redraw.
 //   outlined(rows)           — adds a 1px outline ('o') around every 'x'
 //                              pixel, so sprites only need a silhouette.
 
@@ -16,7 +18,9 @@ export function pixelSVG(rows, palette, { className = '', title = '' } = {}) {
       if (ch === '.' || ch === ' ' || !palette[ch]) { x++; continue; }
       let run = 1;
       while (row[x + run] === ch) run++;
-      rects += `<rect x="${x}" y="${y}" width="${run}" height="1" fill="${palette[ch]}"/>`;
+      const col = palette[ch];
+      const paint = col.startsWith('var(') ? `style="fill:${col}"` : `fill="${col}"`;
+      rects += `<rect x="${x}" y="${y}" width="${run}" height="1" ${paint}/>`;
       x += run;
     }
   }

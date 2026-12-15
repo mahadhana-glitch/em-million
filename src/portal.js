@@ -4,6 +4,7 @@ import { getFavorites, toggleFavorite, getBest, formatScore } from './storage.js
 import { escapeHTML, dots, pixelSVG } from './pixel.js';
 import { play } from './sound.js';
 import { mountTextFlower } from './text-flower.js';
+import { colorAttrs, currentTheme, currentCrt, onThemeChange } from './theme.js';
 
 // The animated text-flower behind the hero. Tweak it here.
 const FLOWER = {
@@ -17,6 +18,14 @@ const FLOWER = {
   centerY: 0.46,
   mobileCenterY: 0.72,
   mobileFlowerScale: 0.44,
+};
+// Light theme: lit letters in dark ink on the page, no glow, unlit letters faint.
+const FLOWER_LIGHT = {
+  petalColor: '#c0168e',   // pink ink
+  leafColor: '#13914c',    // green ink
+  paper: '#f3ead8',        // --bg in the light theme: shades run from paper to ink
+  glow: 0,
+  backgroundText: 'rgba(34, 26, 46, 0.07)',
 };
 let bloomedThisVisit = false; // bloom once per visit; afterwards start open
 
@@ -47,7 +56,7 @@ function hiScoreLine(game) {
 function card(game, favs) {
   const fav = favs.includes(game.id);
   return `
-  <li class="card${fav ? ' is-fav' : ''}" style="--c:${game.color}">
+  <li class="card${fav ? ' is-fav' : ''}" ${colorAttrs(game)}>
     <div class="card-screen">${previewSVG(game)}
       ${fav ? '<span class="fav-mark" title="Favorite"><i></i><i></i></span>' : ''}
     </div>
@@ -65,7 +74,7 @@ function card(game, favs) {
 export function renderPortal(app) {
   const feat = featuredGame();
   app.innerHTML = `
-  <section class="hero" style="--c:${feat.color}" aria-labelledby="hero-title">
+  <section class="hero" ${colorAttrs(feat)} aria-labelledby="hero-title">
     <div class="hero-scrim" aria-hidden="true"></div>
     <div class="hero-content">
       <h1 id="hero-title" class="hero-logo">em<span class="logo-dot d1">.</span>million<span class="logo-dot d2">.</span></h1>
@@ -134,11 +143,20 @@ export function renderPortal(app) {
 
   const heroEl = app.querySelector('.hero');
   let flower = null;
-  try {
-    flower = mountTextFlower(heroEl, { ...FLOWER, startOpen: bloomedThisVisit });
-    bloomedThisVisit = true;
-  } catch (e) {
-    console.error(e); // purely decorative: the page works without it
+  function mountFlower() {
+    flower?.destroy();
+    flower = null;
+    try {
+      // CRT effects scale the dark theme's glow: full, half, none.
+      const look = currentTheme() === 'light' ? FLOWER_LIGHT : { glow: { on: 1, soft: 0.5, off: 0 }[currentCrt()] };
+      flower = mountTextFlower(heroEl, { ...FLOWER, ...look, startOpen: bloomedThisVisit });
+      bloomedThisVisit = true;
+    } catch (e) {
+      console.error(e); // purely decorative: the page works without it
+    }
   }
-  return () => flower?.destroy();
+  mountFlower();
+  // A theme or CRT change redraws it in the new look, already open (no second bloom).
+  const offTheme = onThemeChange(mountFlower);
+  return () => { offTheme(); flower?.destroy(); };
 }

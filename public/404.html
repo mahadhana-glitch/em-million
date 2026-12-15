@@ -3,7 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#07060f" />
+  <meta name="theme-color" content="#07060f" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f3ead8" media="(prefers-color-scheme: light)" />
+  <!-- Same theme and CRT choice as the site (see index.html), before the first paint. -->
+  <script>
+    (function () {
+      var d = document.documentElement, t, c, s;
+      function q(m) { return window.matchMedia && matchMedia(m).matches; }
+      function get(k) { try { return JSON.parse(localStorage.getItem('em.million.' + k)); } catch (e) { return null; } }
+      s = get('theme'); if (s !== 'light' && s !== 'dark') s = 'auto';
+      t = s === 'auto' ? (q('(prefers-color-scheme: light)') && !q('(prefers-color-scheme: dark)') ? 'light' : 'dark') : s;
+      c = get('crt'); if (c !== 'on' && c !== 'soft' && c !== 'off') c = q('(prefers-reduced-motion: reduce)') ? 'off' : t === 'light' ? 'soft' : 'on';
+      d.setAttribute('data-theme', t); d.setAttribute('data-crt', c); d.style.colorScheme = t;
+      if (s !== 'auto') { var m = document.querySelectorAll('meta[name="theme-color"]'); for (var i = 0; i < m.length; i++) m[i].setAttribute('content', t === 'light' ? '#f3ead8' : '#07060f'); }
+    })();
+  </script>
   <meta name="robots" content="noindex" />
   <title>Page not found · em.million.</title>
   <meta name="description" content="That page does not exist. Head back to the em.million. portal for games." />
@@ -13,33 +27,39 @@
   <style>
     @font-face { font-family: 'Press Start 2P'; src: url('__SITE_URL__/fonts/press-start-2p-latin.woff2') format('woff2'); font-display: swap; }
     @font-face { font-family: 'VT323'; src: url('__SITE_URL__/fonts/vt323-latin.woff2') format('woff2'); font-display: swap; }
+    :root { --bg: #07060f; --sky: #2a1650; --text: #ece8ff; --hi: #fff; --muted: #a9a2d0; --pink: #ff4fd8; --cyan: #39f3ff; --on-c: #0b0816; --hover: #ff8ae4; --glow: 1; --scan: .16; --blink: .15; color-scheme: dark; }
+    :root[data-theme='light'] { --bg: #f3ead8; --sky: #f7d9ea; --text: #221a2e; --hi: #160f22; --muted: #5b4f66; --pink: #b50297; --cyan: #086c72; --on-c: #fdf9f0; --hover: #8f0277; --glow: .5; --scan: .06; color-scheme: light; }
+    :root[data-crt='soft'] { --glow: .45; --scan: .08; --blink: .55; }
+    :root[data-theme='light'][data-crt='soft'] { --glow: .25; --scan: .035; }
+    :root[data-crt='off'] { --glow: 0; --scan: 0; }
+    :root[data-crt='off'] .dots i { animation: none; }
     *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
-      background: radial-gradient(ellipse 80% 50% at 50% -10%, #2a1650 0%, transparent 70%), #07060f;
-      color: #ece8ff; font-family: 'VT323', ui-monospace, Menlo, monospace; font-size: 24px; text-align: center;
+      background: radial-gradient(ellipse 80% 50% at 50% -10%, var(--sky) 0%, transparent 70%), var(--bg);
+      color: var(--text); font-family: 'VT323', ui-monospace, Menlo, monospace; font-size: 24px; text-align: center;
     }
     body::after {
       content: ''; position: fixed; inset: 0; pointer-events: none;
-      background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0,0,0,.16) 2px 3px);
+      background: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / var(--scan)) 2px 3px);
     }
-    .logo { font-family: 'Press Start 2P', monospace; font-size: 16px; color: #fff; text-decoration: none; text-shadow: 0 0 8px rgba(255,79,216,.55); }
-    .logo .p { color: #ff4fd8; } .logo .c { color: #39f3ff; }
-    .code { margin: 36px 0 0; font-family: 'Press Start 2P', monospace; font-size: clamp(64px, 16vw, 150px); line-height: 1; color: #fff;
-      text-shadow: 6px 6px 0 #ff4fd8, -6px -6px 0 #39f3ff, 0 0 30px rgba(255,79,216,.5); }
-    h1 { margin: 34px 0 16px; font-family: 'Press Start 2P', monospace; font-size: clamp(18px, 4vw, 28px); font-weight: 400; color: #ff4fd8; text-shadow: 0 0 10px #ff4fd8; }
+    .logo { font-family: 'Press Start 2P', monospace; font-size: 16px; color: var(--hi); text-decoration: none; text-shadow: 0 0 calc(8px * var(--glow)) color-mix(in srgb, var(--pink) calc(55% * var(--glow)), transparent); }
+    .logo .p { color: var(--pink); } .logo .c { color: var(--cyan); }
+    .code { margin: 36px 0 0; font-family: 'Press Start 2P', monospace; font-size: clamp(64px, 16vw, 150px); line-height: 1; color: var(--hi);
+      text-shadow: 6px 6px 0 var(--pink), -6px -6px 0 var(--cyan), 0 0 calc(30px * var(--glow)) color-mix(in srgb, var(--pink) calc(50% * var(--glow)), transparent); }
+    h1 { margin: 34px 0 16px; font-family: 'Press Start 2P', monospace; font-size: clamp(18px, 4vw, 28px); font-weight: 400; color: var(--pink); text-shadow: 0 0 calc(10px * var(--glow)) color-mix(in srgb, var(--pink) calc(100% * var(--glow)), transparent); }
     p.text { margin: 0 auto 30px; max-width: 32ch; font-size: 26px; }
     .btn {
-      display: inline-block; padding: 14px 20px; margin: 4px; background: #ff4fd8; color: #0b0816; text-decoration: none;
+      display: inline-block; padding: 14px 20px; margin: 4px; background: var(--pink); color: var(--on-c); text-decoration: none;
       font-family: 'Press Start 2P', monospace; font-size: 13px;
-      box-shadow: 0 -4px 0 0 #ff4fd8, 0 4px 0 0 #ff4fd8, -4px 0 0 0 #ff4fd8, 4px 0 0 0 #ff4fd8;
+      box-shadow: 0 -4px 0 0 var(--pink), 0 4px 0 0 var(--pink), -4px 0 0 0 var(--pink), 4px 0 0 0 var(--pink);
     }
-    .btn:hover { background: #ff8ae4; }
-    .btn:focus-visible { outline: 3px solid #39f3ff; outline-offset: 6px; }
-    .coin { margin-top: 28px; font-family: 'Press Start 2P', monospace; font-size: 10px; color: #a9a2d0; }
-    .dots i { display: inline-block; width: .55em; height: .55em; margin-left: .35em; background: #ff4fd8; box-shadow: 0 0 8px #ff4fd8; animation: blink 1s steps(1) infinite; }
-    .dots i + i { background: #39f3ff; box-shadow: 0 0 8px #39f3ff; animation-delay: .5s; }
-    @keyframes blink { 50% { opacity: .15; } }
+    .btn:hover { background: var(--hover); }
+    .btn:focus-visible { outline: 3px solid var(--cyan); outline-offset: 6px; }
+    .coin { margin-top: 28px; font-family: 'Press Start 2P', monospace; font-size: 10px; color: var(--muted); }
+    .dots i { display: inline-block; width: .55em; height: .55em; margin-left: .35em; background: var(--pink); box-shadow: 0 0 calc(8px * var(--glow)) var(--pink); animation: blink 1s steps(1) infinite; }
+    .dots i + i { background: var(--cyan); box-shadow: 0 0 calc(8px * var(--glow)) var(--cyan); animation-delay: .5s; }
+    @keyframes blink { 50% { opacity: var(--blink); } }
     @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
   </style>
 </head>
